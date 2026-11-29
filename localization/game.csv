@@ -1,0 +1,201 @@
+keys,de,en
+BONUS_ATTEMPTS,VERSUCHE,ATTEMPTS
+BONUS_BALLS,BÄLLE ABWEHREN,DEFLECT BALLS
+BONUS_BALL_CONTROLS,← / →  Seite   ·   ↑ / ↓  Schildhöhe   ·   ↓  Ducken   ·   Esc / Start  Pause,← / →  Side   ·   ↑ / ↓  Shield height   ·   ↓  Crouch   ·   Esc / Start  Pause
+BONUS_BALL_INTRO,Schild auf Anflugseite und Höhe ausrichten,Aim the shield at the incoming ball
+BONUS_BALL_VERSION,BALLTEST %s  ·  %d FPS,BALL TEST %s  ·  %d FPS
+BONUS_BOMBS,BOMBEN TRETEN,KICK BOMBS
+BONUS_BOMB_CONTROLS,← / → Laufen  ·  Richtung + B/RT Tritt  ·  Esc / Start Pause,← / → Move  ·  Direction + B/RT Kick  ·  Esc / Start Pause
+BONUS_BOMB_INTRO,Bomben wegtreten oder Abstand halten,Kick bombs away or keep your distance
+BONUS_CPU_CONTROLS,Computer spielt   ·   Esc / Start  Pause,CPU playing   ·   Esc / Start  Pause
+BONUS_CPU_HINT,CPU beobachtet den Ball,CPU is tracking the ball
+BONUS_CPU_VERSION,CPU  ·  %s  ·  %d FPS,CPU  ·  %s  ·  %d FPS
+BONUS_DODGED,AUSGEWICHEN,DODGED
+BONUS_HIGH,OBEN,HIGH
+BONUS_LEFT,LINKS,LEFT
+BONUS_LOW,UNTEN,LOW
+BONUS_MID,MITTE,MID
+BONUS_MISSED,VERPASST,MISSED
+BONUS_NEXT_BALL,NÄCHSTER BALL,NEXT BALL
+BONUS_PRACTICE_CONTROLS,WASD / Pfeile / Gamepad  Schild ausrichten   ·   Esc / Start  Pause,WASD / Arrows / Gamepad  Aim shield   ·   Esc / Start  Pause
+BONUS_RIGHT,RECHTS,RIGHT
+BONUS_SCORE,PUNKTE,SCORE
+BONUS_SHIELD_ALIGNED,Schild ausgerichtet,Shield aligned
+BONUS_SHIELD_HINT,Schild auf Seite und Höhe bringen,Match the ball's side and height
+BONUS_TEST,TEST,TEST
+COUNTRY_BRAZIL,Brasilien,Brazil
+COUNTRY_CHINA,China,China
+COUNTRY_FRANCE,Frankreich,France
+COUNTRY_INDONESIA,Indonesien,Indonesia
+COUNTRY_JAPAN,Japan,Japan
+COUNTRY_MOROCCO,Marokko,Morocco
+COUNTRY_SOUTH_KOREA,Südkorea,South Korea
+COUNTRY_THAILAND,Thailand,Thailand
+FIGHTER_BLUE,BLAU,BLUE
+FIGHTER_RED,ROT,RED
+FIGHTER_WHITE,WEISS,WHITE
+FIGHT_CAMPAIGN_ROUND,RUNDE %d/3,ROUND %d/3
+FIGHT_CONTROLS,A/RB Schlag  ·  B/RT Tritt  ·  X/LT Sprung  ·  LB Drehen  ·  Start Pause,A/RB Punch  ·  B/RT Kick  ·  X/LT Jump  ·  LB Turn  ·  Start Pause
+FIGHT_CPU,CPU %d,CPU %d
+FIGHT_FINALE,TURNIERFINALE,TOURNAMENT FINAL
+FIGHT_GET_READY,Bereit machen,Get ready
+FIGHT_GO,Kämpfen!,Fight!
+FIGHT_HUMAN,SPIELER %d,PLAYER %d
+FIGHT_RESET,NEUER ANSATZ,RESET POSITIONS
+FIGHT_ROUND,RUNDE %02d,ROUND %02d
+FIGHT_TIEBREAK,STECHEN,TIEBREAK
+FIGHT_WIN_COUNT,%d SIEGE,%d WINS
+HELP_BACK,Hinten,Back
+HELP_CROUCH_PUNCH,Geduckter Fauststoß,Crouching Punch
+HELP_DOWN,Unten,Down
+HELP_DOWN_BACK,Hinten unten,Down + Back
+HELP_DOWN_FORWARD,Vorne unten,Down + Forward
+HELP_FACING,Vorne/hinten beziehen sich auf die Blickrichtung. Stick allein: Gehen/Ducken.,Forward/back are relative to facing. Use the stick alone to walk or crouch.
+HELP_FORWARD,Vorne,Forward
+HELP_GAMEPAD,A/RB Schlag   B/RT Tritt   X/LT Sprung/Rolle   LB Umdrehen,A/RB Punch   B/RT Kick   X/LT Jump/Roll   LB Turn
+HELP_HEAD_PUNCH,Schlag zum Kopf,Head Punch
+HELP_KEYBOARD,"Tastatur WASD + F, E drehen   ·   Y/H Hilfe   ·   Start/Esc Pause","Keyboard WASD + F, E to turn   ·   Y/H Help   ·   Start/Esc Pause"
+HELP_SPIN_CROUCH_PUNCH,Fauststoß tief + Dreh.,Spinning Crouch Punch
+HELP_SPIN_KICK,Tritt + Drehung,Spinning Kick
+HELP_SPIN_PUNCH,Fauststoß + Drehung,Spinning Punch
+HELP_STICK,STICK,STICK
+HELP_TAP_ACTION,"Richtung wählen, Taste antippen. Halten wiederholt keine Attacke.",Pick a direction and tap a button. Holding it won't repeat the attack.
+HELP_UP,Oben,Up
+HELP_UP_BACK,Hinten oben,Up + Back
+HELP_UP_FORWARD,Vorne oben,Up + Forward
+HELP_UTILITIES,Sandsack: View/R zurücksetzen   ·   F11 Vollbild,Punching bag: View/R to reset   ·   F11 Fullscreen
+INPUT_BUTTONS,Tasten  %s,Buttons  %s
+INPUT_DIAGNOSTICS,GAMEPAD-TEST,GAMEPAD TEST
+INPUT_DPAD,Steuerkreuz   %s,D-pad   %s
+INPUT_FIGHTER_ACTION,Figur   %s,Fighter   %s
+INPUT_GAMEPADS,%d Gamepads,%d Gamepads
+INPUT_GAMEPAD_DEVICE,Gamepad %d,Gamepad %d
+INPUT_KEYBOARD,Tastatur,Keyboard
+INPUT_KICK,Tritt,Kick
+INPUT_NEUTRAL,Neutral,Neutral
+INPUT_NO_GAMEPAD,Kein Gamepad verbunden,No gamepad connected
+INPUT_ONE_GAMEPAD,1 Gamepad,1 Gamepad
+INPUT_PAD_DISCONNECTED,Gamepad getrennt. Tastatur ist aktiv.,Gamepad disconnected. Keyboard is active.
+INPUT_PAD_MISSING,Gamepad fehlt. Verbinde es und drücke eine Taste.,Gamepad missing. Reconnect it and press a button.
+INPUT_PAD_RECONNECTED,Gamepad verbunden. Du kannst fortsetzen.,Gamepad connected. You can resume.
+INPUT_PUNCH,Schlag,Punch
+INPUT_STICK_AXES,Stick X %+.2f   Y %+.2f   %s,Stick X %+.2f   Y %+.2f   %s
+INPUT_TRIGGER_AXES,LT %.2f  RT %.2f   Richtung %s,LT %.2f  RT %.2f   Dir. %s
+INPUT_TURN,Drehen,Turn
+LANGUAGE_NAME,Deutsch,English
+MENU_CONTROLS,Steuerung,Controls
+MENU_CPU_SEATS,Freie Plätze übernimmt die CPU.,The CPU fills empty slots.
+MENU_FIGHTERS,Kämpferwahl,Fighter Select
+MENU_LANGUAGE,Sprache / Language,Sprache / Language
+MENU_NAVIGATION,↑ / ↓  Wählen   ·   Enter / A  Bestätigen,↑ / ↓  Select   ·   Enter / A  Confirm
+MENU_QUIT,Beenden,Quit
+MENU_TESTS,Testen,Testing
+MENU_TOURNAMENT,Turnier  /  1 gegen 1 gegen 1,Tournament  /  1 vs 1 vs 1
+MENU_TRAINING,Training,Training
+MENU_TRAINING_SUBTITLE,Zeitdisziplinen und Zweikampf,Timed Events and Duel
+MOVE_BACK,Zurückweichen,Step Back
+MOVE_BACKFLIP,Rückwärtssalto,Backflip
+MOVE_BACK_SWEEP,Rückwärtsfeger,Spinning Sweep
+MOVE_BODY_KICK,Bauchtritt,Body Kick
+MOVE_DOUBLE_KICK,Split / Doppelkick,Split Kick / Double Kick
+MOVE_DOWN,Am Boden,Down
+MOVE_DUCK,Ducken,Crouch
+MOVE_FLYING_KICK,Sprungtritt,Jump Kick
+MOVE_HEADBUTT,Kopfstoß,Headbutt
+MOVE_HIGH_KICK,Hoher Tritt,High Kick
+MOVE_JUMP,Sprung,Jump
+MOVE_LANDING,Landen,Landing
+MOVE_LOW_PUNCH,Tiefer Fauststoß,Low Punch
+MOVE_PUNCH,Fauststoß,Punch
+MOVE_READY,Bereit,Ready
+MOVE_ROLL_BACK,Rückwärtsrolle,Backward Roll
+MOVE_ROLL_FORWARD,Vorwärtsrolle,Forward Roll
+MOVE_SHIN_KICK,Schienbeintritt,Shin Kick
+MOVE_SPIN_CROUCH_PUNCH,Tiefer Fauststoß mit Drehung,Spinning Crouch Punch
+MOVE_SPIN_KICK_FULL,Tritt mit Drehung,Spinning Kick
+MOVE_SPIN_PUNCH_FULL,Fauststoß mit Drehung,Spinning Punch
+MOVE_SWEEP,Fußfeger,Sweep
+MOVE_WALK,Vorwärts gehen,Walk Forward
+NAV_BACK,Zurück,Back
+NAV_CONTINUE,Weiter,Continue
+NAV_DONE,Fertig,Done
+NAV_MAIN_MENU,Hauptmenü,Main Menu
+NAV_RESUME,Fortsetzen,Resume
+NAV_RETRY,Nochmal,Retry
+RESULT_BALLS_DEFLECTED,%d von %d Bällen abgewehrt,%d of %d balls deflected
+RESULT_BEST_TIME,%s  ·  Bestzeit %s,%s  ·  Best time %s
+RESULT_BONUS_OVER,BONUS BEENDET,BONUS ROUND OVER
+RESULT_CLEARED,GESCHAFFT,CLEARED
+RESULT_CPU_PRACTICE_OVER,CPU-RUNDE BEENDET,CPU ROUND OVER
+RESULT_DRAW,UNENTSCHIEDEN,DRAW
+RESULT_ELIMINATED,Spieler %d ausgeschieden. Der Computer übernimmt.,Player %d eliminated. The CPU takes over.
+RESULT_FIGHTER_WINS,%s GEWINNT,%s WINS
+RESULT_LOCATION_WINNER,%s gewinnt in %s,%s wins in %s
+RESULT_MOVES_COMPLETE,Alle %d Manöver ausgeführt,All %d moves completed
+RESULT_NEW_RECORD,NEUE BESTZEIT,NEW BEST TIME
+RESULT_POINTS,%d Punkte,%d points
+RESULT_PRACTICE_OVER,ÜBUNG BEENDET,PRACTICE OVER
+RESULT_QUALIFIED,QUALIFIZIERT,QUALIFIED
+RESULT_ROUND_OVER,Runde %d beendet,Round %d over
+RESULT_TIEBREAK_HINT,Die Führenden kämpfen um den nächsten Treffer.,The leaders fight for the next hit.
+RESULT_TIME_BONUS,+%d Zeitbonus,+%d time bonus
+RESULT_TOURNAMENT_OVER,TURNIER BEENDET,TOURNAMENT OVER
+RESULT_TOURNAMENT_SCORE,Turnier beendet  ·  Spieler %d: %06d Punkte,Tournament over  ·  Player %d: %06d points
+RESULT_TOURNAMENT_WON,TURNIER GEWONNEN,TOURNAMENT WON
+RESULT_TRAINING_COMPLETE,TRAINING GESCHAFFT,TRAINING COMPLETE
+RESULT_TRAINING_OVER,TRAINING BEENDET,TRAINING OVER
+RESULT_WIN_COUNTS,%d  :  %d  :  %d Siege,%d  :  %d  :  %d wins
+STYLE_CAPOEIRA,Capoeira,Capoeira
+STYLE_KARATE,Karate,Karate
+STYLE_KICKBOXING,Kickboxen,Kickboxing
+STYLE_MUAY_THAI,Muay Thai,Muay Thai
+STYLE_PENCAK_SILAT,Pencak Silat,Pencak Silat
+STYLE_SAVATE,Savate,Savate
+STYLE_TAEKWONDO,Taekwondo,Taekwondo
+STYLE_WUSHU,Wushu,Wushu
+SURVIVAL_ARROWS,Pfeile,Arrows
+SURVIVAL_ARROWS_CONTROLS,↓ Ducken  ·  ↑ + X/LT Sprung  ·  Start Pause,↓ Crouch  ·  ↑ + X/LT Jump  ·  Start Pause
+SURVIVAL_ARROWS_HINT,"Hohe Pfeile ducken, tiefe Pfeile überspringen.",Duck under high arrows and jump over low ones.
+SURVIVAL_BARRELS,Fässer,Barrels
+SURVIVAL_BARRELS_CONTROLS,↑ + X/LT Sprung  ·  ↓ + B/RT Fußfeger  ·  Start Pause,↑ + X/LT Jump  ·  ↓ + B/RT Sweep  ·  Start Pause
+SURVIVAL_BARRELS_HINT,Spring über die Fässer oder tritt sie weg.,Jump over the barrels or kick them away.
+SURVIVAL_BEST,BEST  %s,BEST  %s
+SURVIVAL_GRENADES,Granaten,Grenades
+SURVIVAL_GRENADES_CONTROLS,↓ + B/RT Fußfeger  ·  Vorne + B/RT Tritt  ·  Start Pause,↓ + B/RT Sweep  ·  Forward + B/RT Kick  ·  Start Pause
+SURVIVAL_GRENADES_HINT,"Tritt die Granaten weg, bevor die Zündschnur abbrennt.",Kick the grenades away before the fuses burn down.
+SURVIVAL_PLATES,Teller,Plates
+SURVIVAL_PLATES_CONTROLS,Hoch: ↑ + A/RB  ·  Mitte: Vorne + B/RT  ·  Tief: ↓ + B/RT,High: ↑ + A/RB  ·  Mid: Forward + B/RT  ·  Low: ↓ + B/RT
+SURVIVAL_PLATES_HINT,Zerschlage die Teller auf drei Höhen.,Smash plates at three different heights.
+SURVIVAL_TIME,ZEIT  %s,TIME  %s
+TEST_BAG,Sandsack / Eingabetest,Punching Bag / Input Test
+TEST_CPU_DEFLECT_BALLS,Computer / Bälle abwehren,CPU / Deflect Balls
+TEST_DEFLECT_BALLS,Bälle abwehren,Deflect Balls
+TEST_GUIDED_MOVES,Geführte Manöverfolge,Guided Moves
+TEST_KICK_BOMBS,Bomben treten,Kick Bombs
+TITLE_CONTROLS,STEUERUNG,CONTROLS
+TITLE_FIGHTERS,KÄMPFERWAHL,FIGHTER SELECT
+TITLE_LANGUAGE,SPRACHE,LANGUAGE
+TITLE_PAUSE,PAUSE,PAUSED
+TITLE_TESTS,TESTEN,TESTING
+TITLE_TOURNAMENT,TURNIER,TOURNAMENT
+TITLE_TRAINING,TRAINING,TRAINING
+TOURNAMENT_CHOOSE_FIGHTERS,Kämpfer wählen,Choose Fighters
+TOURNAMENT_GO_TO_TIEBREAK,Zum Stechen,Tiebreak
+TOURNAMENT_NEXT_COUNTRY,Nach %s,To %s
+TOURNAMENT_START,Turnier starten,Start Tournament
+TRAINING_BAG_CONTROLS,A/RB Schlag  ·  B/RT Tritt  ·  X/LT Sprung/Rolle  ·  LB Drehen,A/RB Punch  ·  B/RT Kick  ·  X/LT Jump/Roll  ·  LB Turn
+TRAINING_BAG_FOOTER,LB / E Drehen  ·  View / R Ausgangsposition  ·  Y / H Steuerung  ·  Start Pause,LB / E Turn  ·  View / R Reset  ·  Y / H Controls  ·  Start Pause
+TRAINING_DUEL,5  Zweikampf,5  Duel
+TRAINING_FREE_BAG,SANDSACK  /  FREIES TRAINING,PUNCHING BAG  /  FREE PRACTICE
+TRAINING_HITS,TREFFER  %d,HITS  %d
+TRAINING_HIT_BAG,Sandsack treffen,Hit the punching bag
+TRAINING_LESSON_INPUT,Tastatur  %s     Gamepad  %s,Keyboard  %s     Gamepad  %s
+TRAINING_MOVE_PROGRESS,MANÖVER  %02d / %02d,MOVE  %02d / %02d
+VENUE_BANGKOK,Bangkok · Wat Arun,Bangkok · Wat Arun
+VENUE_BOROBUDUR,Java · Borobudur,Java · Borobudur
+VENUE_COASTAL_DOJO,Küstendojo,Coastal Dojo
+VENUE_GREAT_WALL,Große Mauer · Jinshanling,Great Wall · Jinshanling
+VENUE_KASBAH,Kasbah,Kasbah
+VENUE_PARIS,Paris · Louvre,Paris · Louvre
+VENUE_RIO,Rio de Janeiro,Rio de Janeiro
+VENUE_SEOUL,Seoul 서울,Seoul 서울

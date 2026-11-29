@@ -173,7 +173,7 @@ func advance_practice_ball() -> void:
 		if ducked or ball_practice:
 			ball.vy = -1.5
 			outgoing.append(ball)
-			resolve_ball("AUSGEWICHEN" if ducked else "VERPASST")
+			resolve_ball("BONUS_DODGED" if ducked else "BONUS_MISSED")
 		else:
 			finish(false)
 
@@ -220,7 +220,7 @@ func update_balls() -> void:
 		if guard == 1 and ball.y < SHIELD_CENTER - 4.0:
 			ball.vy = -1.5
 			outgoing.append(ball)
-			resolve_ball("AUSGEWICHEN")
+			resolve_ball("BONUS_DODGED")
 		else:
 			finish(false)
 

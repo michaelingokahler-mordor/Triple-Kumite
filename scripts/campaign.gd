@@ -1,21 +1,31 @@
 extends RefCounted
 
 const LOCATIONS := [
-	{"country": "Japan", "venue": "Küstendojo", "background": preload("res://assets/arena.png")},
-	{"country": "Marokko", "venue": "Kasbah", "background": preload("res://assets/arena-morocco.png")},
-	{"country": "Brasilien", "venue": "Rio de Janeiro", "background": preload("res://assets/arena-rio.png"),
+	{"country": "Japan", "venue": "VENUE_COASTAL_DOJO", "background": preload("res://assets/arena.png")},
+	{"country": "Marokko", "venue": "VENUE_KASBAH", "background": preload("res://assets/arena-morocco.png")},
+	{"country": "Brasilien", "venue": "VENUE_RIO", "background": preload("res://assets/arena-rio.png"),
 		"shader": preload("res://assets/rio_surf.gdshader")},
-	{"country": "Thailand", "venue": "Bangkok · Wat Arun", "background": preload("res://assets/arena-bangkok.png"),
+	{"country": "Thailand", "venue": "VENUE_BANGKOK", "background": preload("res://assets/arena-bangkok.png"),
 		"shader": preload("res://assets/bangkok_reflection.gdshader")},
-	{"country": "Südkorea", "venue": "Seoul 서울", "background": preload("res://assets/arena-seoul.png"),
+	{"country": "Südkorea", "venue": "VENUE_SEOUL", "background": preload("res://assets/arena-seoul.png"),
 		"scenery": preload("res://assets/seoul_banners.tscn")},
-	{"country": "Frankreich", "venue": "Paris · Louvre", "background": preload("res://assets/arena-paris.png"),
+	{"country": "Frankreich", "venue": "VENUE_PARIS", "background": preload("res://assets/arena-paris.png"),
 		"material": preload("res://assets/paris_reflections.tres")},
-	{"country": "Indonesien", "venue": "Java · Borobudur", "background": preload("res://assets/arena-borobudur.png"),
+	{"country": "Indonesien", "venue": "VENUE_BOROBUDUR", "background": preload("res://assets/arena-borobudur.png"),
 		"material": preload("res://assets/borobudur_mist.tres")},
-	{"country": "China", "venue": "Große Mauer · Jinshanling", "background": preload("res://assets/arena-jinshanling.png")},
+	{"country": "China", "venue": "VENUE_GREAT_WALL", "background": preload("res://assets/arena-jinshanling.png")},
 ]
 const ROUNDS_PER_LOCATION := 3
+const COUNTRY_NAMES := {
+	"Japan": "COUNTRY_JAPAN",
+	"Marokko": "COUNTRY_MOROCCO",
+	"Brasilien": "COUNTRY_BRAZIL",
+	"Thailand": "COUNTRY_THAILAND",
+	"Südkorea": "COUNTRY_SOUTH_KOREA",
+	"Frankreich": "COUNTRY_FRANCE",
+	"Indonesien": "COUNTRY_INDONESIA",
+	"China": "COUNTRY_CHINA",
+}
 const COUNTRY_CALLS := {
 	"Japan": preload("res://assets/announcer/japan.wav"),
 	"Marokko": preload("res://assets/announcer/morocco.wav"),
@@ -77,10 +87,13 @@ func complete_location(slot: int, human_slots: Array[bool]) -> void:
 func has_next_location() -> bool:
 	return location + 1 < LOCATIONS.size()
 
+static func country_name(country: String) -> String:
+	return TranslationServer.translate(COUNTRY_NAMES[country])
+
 func route_text() -> String:
 	var countries := PackedStringArray()
 	for stop in LOCATIONS:
-		countries.append(stop.country)
+		countries.append(country_name(stop.country).replace(" ", "\u00a0"))
 	# Keep each arrow with its destination when the menu wraps the route.
 	return " →\u00a0".join(countries)
 

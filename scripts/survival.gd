@@ -1,13 +1,13 @@
 extends RefCounted
 
 const Fighter = preload("res://scripts/fighter.gd")
-const TITLES := ["Fässer", "Pfeile", "Teller", "Granaten"]
+const TITLES := ["SURVIVAL_BARRELS", "SURVIVAL_ARROWS", "SURVIVAL_PLATES", "SURVIVAL_GRENADES"]
 const KEYS := ["barrels", "arrows", "plates", "grenades"]
 const HINTS := [
-	"Spring über die Fässer oder tritt sie weg.",
-	"Hohe Pfeile ducken, tiefe Pfeile überspringen.",
-	"Zerschlage die Teller auf drei Höhen.",
-	"Tritt die Granaten weg, bevor die Zündschnur abbrennt.",
+	"SURVIVAL_BARRELS_HINT",
+	"SURVIVAL_ARROWS_HINT",
+	"SURVIVAL_PLATES_HINT",
+	"SURVIVAL_GRENADES_HINT",
 ]
 const FLOOR := 310.0
 const START_X := 404.0

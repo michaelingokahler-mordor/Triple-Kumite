@@ -6,22 +6,22 @@ const BAG_DISTANCE := 23.0
 const NEXT_DELAY := 42
 # Move, display name, direction, keyboard combination, action modifier.
 const LESSONS := [
-	["walk", "Vorwärts gehen", "→", "D", false],
-	["back", "Zurückweichen", "←", "A", false],
-	["jump", "Sprung", "↑ + X / LT", "W", false],
-	["punch", "Fauststoß", "↗ + A / RB", "W + D", false],
-	["shin", "Schienbeintritt", "↘ + B / RT", "S + D", false],
-	["sweep", "Fußfeger", "↓ + B / RT", "S", false],
-	["body", "Bauchtritt", "→ + B / RT", "D", true],
-	["headbutt", "Kopfstoß", "↑ + A / RB", "W + D", true],
-	["high", "Hoher Tritt", "↗ + B / RT", "S + D", true],
-	["flying", "Sprungtritt", "→ + X / LT", "W", true],
-	["flip", "Rückwärtssalto", "← + X / LT", "A", true],
-	["double", "Split / Doppelkick", "↖ + X / LT", "W + A", true],
-	["turn_punch", "Fauststoß mit Drehung", "↖ + A / RB", "W + A", false],
-	["duck_punch", "Tiefer Fauststoß", "↘ + A / RB", "S + A", false],
-	["turn_sweep", "Rückwärtsfeger", "↙ + B / RT", "S", true],
-	["turn_kick", "Tritt mit Drehung", "← + B / RT", "S + A", true],
+	["walk", "MOVE_WALK", "→", "D", false],
+	["back", "MOVE_BACK", "←", "A", false],
+	["jump", "MOVE_JUMP", "↑ + X / LT", "W", false],
+	["punch", "MOVE_PUNCH", "↗ + A / RB", "W + D", false],
+	["shin", "MOVE_SHIN_KICK", "↘ + B / RT", "S + D", false],
+	["sweep", "MOVE_SWEEP", "↓ + B / RT", "S", false],
+	["body", "MOVE_BODY_KICK", "→ + B / RT", "D", true],
+	["headbutt", "MOVE_HEADBUTT", "↑ + A / RB", "W + D", true],
+	["high", "MOVE_HIGH_KICK", "↗ + B / RT", "S + D", true],
+	["flying", "MOVE_FLYING_KICK", "→ + X / LT", "W", true],
+	["flip", "MOVE_BACKFLIP", "← + X / LT", "A", true],
+	["double", "MOVE_DOUBLE_KICK", "↖ + X / LT", "W + A", true],
+	["turn_punch", "MOVE_SPIN_PUNCH_FULL", "↖ + A / RB", "W + A", false],
+	["duck_punch", "MOVE_LOW_PUNCH", "↘ + A / RB", "S + A", false],
+	["turn_sweep", "MOVE_BACK_SWEEP", "↙ + B / RT", "S", true],
+	["turn_kick", "MOVE_SPIN_KICK_FULL", "← + B / RT", "S + A", true],
 ]
 const TURN_ATTACKS := Fighter.TURN_ATTACKS
 

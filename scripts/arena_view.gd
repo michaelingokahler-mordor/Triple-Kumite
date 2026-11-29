@@ -50,7 +50,7 @@ func _draw() -> void:
 			background.add_child(scenery)
 	if location == 0:
 		draw_water()
-	if game.phase in ["menu", "training_menu", "tournament_menu", "test_menu"]:
+	if game.phase in ["menu", "training_menu", "tournament_menu", "test_menu", "fighter_menu", "language_menu"]:
 		draw_menu()
 		return
 	var mode: String = game.phase
@@ -82,22 +82,36 @@ func draw_menu() -> void:
 	draw_rect(Rect2(22, 25, 272, 320), Color("4e556c"), false)
 	draw_rect(Rect2(22, 25, 272, 2), GOLD)
 	match game.phase:
+		"fighter_menu":
+			text(tr("TITLE_FIGHTERS"), 34, 86, 42, GOLD, DISPLAY_FONT)
+		"language_menu":
+			text(tr("TITLE_LANGUAGE"), 34, 86, 48, GOLD, DISPLAY_FONT)
 		"training_menu":
-			text("TRAINING", 34, 86, 48, GOLD, DISPLAY_FONT)
-			text("Zeitdisziplinen und Zweikampf", 36, 106, 9, MUTED)
+			text(tr("TITLE_TRAINING"), 34, 86, 48, GOLD, DISPLAY_FONT)
+			text(tr("MENU_TRAINING_SUBTITLE"), 36, 106, 9, MUTED)
 		"test_menu":
-			text("TESTEN", 34, 86, 48, GOLD, DISPLAY_FONT)
+			text(tr("TITLE_TESTS"), 34, 86, 48, GOLD, DISPLAY_FONT)
 		"tournament_menu":
-			text("TURNIER", 34, 91, 48, GOLD, DISPLAY_FONT)
+			text(tr("TITLE_TOURNAMENT"), 34, 91, 48, GOLD, DISPLAY_FONT)
 			draw_multiline_string(MONO_FONT, Vector2(36, 114), game.campaign.route_text(),
 				HORIZONTAL_ALIGNMENT_LEFT, 244, 9, -1, MUTED)
-			text("Freie Plätze übernimmt die CPU.", 36, 151, 9, MUTED)
+			text(tr("MENU_CPU_SEATS"), 36, 151, 9, MUTED)
 		_:
 			text("TRIPLE", 34, 78, 53, PAPER, DISPLAY_FONT)
 			text("KUMITE", 34, 124, 53, GOLD, DISPLAY_FONT)
-	text("↑ / ↓  Wählen   ·   Enter / A  Bestätigen", 36, 336, 9, MUTED)
+	text(tr("MENU_NAVIGATION"), 36, 336, 9, MUTED)
+	if game.phase == "fighter_menu":
+		var count: int = game.style_buttons.size()
+		for slot in count:
+			var x := 462 + (slot - (count - 1) * 0.5) * 91
+			var style: String = game.player_styles[slot]
+			art.draw_fighter(self, Vector2(x, 306), 1, slot, "idle", int(elapsed * 25.0), 306, style)
+			panel(Rect2(x - 43, 314, 86, 28))
+			center_text("P%d · %s" % [slot + 1, fighter_name(slot)], x, 326, 9, ACCENTS[slot])
+			center_text(tr(Art.STYLES[style].name), x, 337, 9, PAPER)
+		return
 	var display_x := 441.0
-	art.draw_fighter(self, Vector2(display_x, 315), 1, 0, "idle", int(elapsed * 25.0), 315)
+	art.draw_fighter(self, Vector2(display_x, 315), 1, 0, "idle", int(elapsed * 25.0), 315, game.player_styles[0])
 	art.draw_fighter(self, Vector2(display_x + 72.0, 315), -1, 1, "idle", int(elapsed * 25.0) + 10, 315)
 	art.draw_fighter(self, Vector2(display_x + 132.0, 315), -1, 2, "idle", int(elapsed * 25.0) + 20, 315)
 
@@ -112,8 +126,8 @@ func draw_fight() -> void:
 		var slot: int = game.campaign.roster[i] if game.campaign.active else i
 		panel(Rect2(x, 13, card_width, 43))
 		draw_rect(Rect2(x, 13, 2, 43), ACCENTS[slot])
-		text("SPIELER %d" % (slot + 1) if match_state.humans[i] else "CPU %d" % (slot + 1), x + 9, 27, 9, ACCENTS[slot])
-		var total := "%d SIEGE" % game.campaign.wins[slot] if game.campaign.active else "%06d" % fighter.total
+		text(tr("FIGHT_HUMAN") % (slot + 1) if match_state.humans[i] else tr("FIGHT_CPU") % (slot + 1), x + 9, 27, 9, ACCENTS[slot])
+		var total := tr("FIGHT_WIN_COUNT") % game.campaign.wins[slot] if game.campaign.active else "%06d" % fighter.total
 		right_text(total, x + card_width - 7, 27, 10, PAPER)
 		for p in 6:
 			var fill: Color = ACCENTS[slot] if p < fighter.points else Color("3a4358")
@@ -126,7 +140,7 @@ func draw_fight() -> void:
 		var pose_age: int = fighter.age
 		if Art.Fighter.ATTACKS.has(pose):
 			pose_age = maxi(0, pose_age - fighter.extra_windup)
-		art.draw_fighter(self, Vector2(position_x, GROUND - lift).round(), fighter.face, slot, pose, pose_age)
+		art.draw_fighter(self, Vector2(position_x, GROUND - lift).round(), fighter.face, slot, pose, pose_age, GROUND, game.fight_style(slot))
 		if fighter.down > 9:
 			draw_stars(Vector2(roundf(position_x + fighter.face * 17), GROUND - 21 - roundf(lift)), fighter.down)
 		if fighter.hit_frames > 0:
@@ -136,30 +150,30 @@ func draw_fight() -> void:
 	panel(timer_panel)
 	var timer_x := 388 if count == 3 else 320
 	center_text("%02d" % int(ceil(match_state.frames_left / 60.0)), timer_x, 43, 30, GOLD, DISPLAY_FONT)
-	var round_label := "RUNDE %02d" % match_state.round_number
+	var round_label := tr("FIGHT_ROUND") % match_state.round_number
 	if game.campaign.active:
-		round_label = "STECHEN" if game.campaign.deciding else "RUNDE %d/3" % match_state.round_number
+		round_label = tr("FIGHT_TIEBREAK") if game.campaign.deciding else tr("FIGHT_CAMPAIGN_ROUND") % match_state.round_number
 	if count == 3:
 		text(round_label, 318, 28, 8, MUTED)
 	else:
 		center_text(round_label, timer_x, 51, 7, MUTED)
 	if game.banner > 0 and game.phase == "fight":
 		var title := round_label
-		var venue := "Bereit machen"
+		var venue := tr("FIGHT_GET_READY")
 		if game.campaign.active:
 			var stop: Dictionary = Campaign.LOCATIONS[game.campaign.location]
-			venue = "%s · %s" % [stop.country, stop.venue]
+			venue = "%s · %s" % [Campaign.country_name(stop.country), tr(stop.venue)]
 			if game.campaign.round == 1 and not game.campaign.has_next_location():
-				title = "TURNIERFINALE"
-		banner(title, venue if game.banner > game.FIGHT_CUE_FRAMES else "Kämpfen!")
+				title = tr("FIGHT_FINALE")
+		banner(title, venue if game.banner > game.FIGHT_CUE_FRAMES else tr("FIGHT_GO"))
 	elif match_state.reset_left > 0 and game.phase == "fight":
 		if count == 2:
-			center_text("NEUER ANSATZ", 320, 73, 16, GOLD, DISPLAY_FONT)
+			center_text(tr("FIGHT_RESET"), 320, 73, 16, GOLD, DISPLAY_FONT)
 		else:
 			for slot in match_state.reset_slots:
 				var participant = match_state.fighters[slot]
 				draw_rect(Rect2(roundf(participant.x) - 5, GROUND + 8, 10, 2), ACCENTS[slot])
-	footer("A/RB Schlag  ·  B/RT Tritt  ·  X/LT Sprung  ·  LB Drehen  ·  Start Pause")
+	footer(tr("FIGHT_CONTROLS"))
 
 func draw_training() -> void:
 	var state = game.training
@@ -168,62 +182,65 @@ func draw_training() -> void:
 	var x := lerpf(fighter.previous_x, fighter.x, interpolation)
 	var y := GROUND - lerpf(fighter.previous_lift, fighter.lift, interpolation)
 	draw_training_bag(float(state.bag.x), state.swing_frames, state.swing_direction)
-	art.draw_fighter(self, Vector2(x, y).round(), fighter.face, 0, fighter.action, fighter.age)
+	art.draw_fighter(self, Vector2(x, y).round(), fighter.face, 0, fighter.action, fighter.age, GROUND, game.player_styles[0])
 
 	panel(Rect2(19, 13, 602, 65))
-	var title := "SANDSACK  /  FREIES TRAINING"
+	var title := tr("TRAINING_FREE_BAG")
 	if state.guided:
-		title = "MANÖVER  %02d / %02d" % [mini(state.lesson_index + 1, state.LESSONS.size()), state.LESSONS.size()]
+		title = tr("TRAINING_MOVE_PROGRESS") % [mini(state.lesson_index + 1, state.LESSONS.size()), state.LESSONS.size()]
 	text(title, 30, 33, 17, GOLD, DISPLAY_FONT)
-	right_text("TREFFER  %d" % state.hits, 607, 32, 10, PAPER)
+	right_text(tr("TRAINING_HITS") % state.hits, 607, 32, 10, PAPER)
 	if state.guided and not state.finished:
 		var lesson: Array = state.LESSONS[state.lesson_index]
-		var name: String = lesson[1]
+		var name := tr(lesson[1])
 		text(name, 30, 53, 13, PAPER)
 		var keys: String = lesson[3] + (" + F" if lesson[4] else "")
 		var pad: String = lesson[2]
-		text("Tastatur  %s     Gamepad  %s" % [keys, pad], 30, 69, 9, MUTED)
+		text(tr("TRAINING_LESSON_INPUT") % [keys, pad], 30, 69, 9, MUTED)
 		if state.next_wait > 0:
-			right_text("GESCHAFFT", 607, 60, 12, GOLD)
+			right_text(tr("RESULT_CLEARED"), 607, 60, 12, GOLD)
 		elif state.Fighter.ATTACKS.has(lesson[0]):
-			right_text("Sandsack treffen", 607, 60, 9, MUTED)
+			right_text(tr("TRAINING_HIT_BAG"), 607, 60, 9, MUTED)
 	else:
-		text("A/RB Schlag  ·  B/RT Tritt  ·  X/LT Sprung/Rolle  ·  LB Drehen", 30, 57, 9, MUTED)
+		text(tr("TRAINING_BAG_CONTROLS"), 30, 57, 9, MUTED)
 	draw_gamepad_diagnostics()
-	footer("LB / E Drehen  ·  View / R Ausgangsposition  ·  Y / H Steuerung  ·  Start Pause")
+	footer(tr("TRAINING_BAG_FOOTER"))
 
 func draw_gamepad_diagnostics() -> void:
 	var device: int = game.pads[0]
 	panel(Rect2(19, 90, 270, 128))
 	draw_rect(Rect2(19, 90, 2, 128), GOLD)
-	text("GAMEPAD-TEST", 30, 107, 13, GOLD, DISPLAY_FONT)
+	text(tr("INPUT_DIAGNOSTICS"), 30, 107, 13, GOLD, DISPLAY_FONT)
 	var name := Input.get_joy_name(device) if device >= 0 else ""
 	if name.is_empty():
-		name = "Gamepad %d" % (device + 1) if device >= 0 else "Kein Gamepad verbunden"
+		name = tr("INPUT_GAMEPAD_DEVICE") % (device + 1) if device >= 0 else tr("INPUT_NO_GAMEPAD")
 	text(name.left(39), 30, 123, 8, MUTED)
 	var data: Dictionary = game.controls.pad_diagnostics(device)
 	var stick: Vector2 = data.stick
 	var stick_dir: Vector2i = data.stick_direction
 	var direction: Vector3i = data.recognized
-	text("Stick X %+.2f   Y %+.2f   %s" % [stick.x, stick.y, direction_label(stick_dir)], 30, 141, 9, PAPER)
-	text("Steuerkreuz   %s" % (data.dpad if not data.dpad.is_empty() else "—"), 30, 156, 9, PAPER)
-	text("LT %.2f  RT %.2f   Richtung %s" % [data.lt, data.rt, direction_label(Vector2i(direction.x, direction.y))], 30, 172, 9, GOLD)
+	text(tr("INPUT_STICK_AXES") % [stick.x, stick.y, direction_label(stick_dir)], 30, 141, 9, PAPER)
+	text(tr("INPUT_DPAD") % (data.dpad if not data.dpad.is_empty() else "—"), 30, 156, 9, PAPER)
+	text(tr("INPUT_TRIGGER_AXES") % [data.lt, data.rt, direction_label(Vector2i(direction.x, direction.y))], 30, 172, 9, GOLD)
 	var held: Dictionary = data.held_actions
-	var actions := ""
+	var actions := PackedStringArray()
+	var action_keys := ["INPUT_PUNCH", "INPUT_KICK", "MOVE_JUMP", "INPUT_TURN"]
 	for group in [Art.Fighter.PAD_PUNCH, Art.Fighter.PAD_KICK, Art.Fighter.PAD_JUMP, Art.Fighter.PAD_TURN]:
 		if held.get(group, false):
-			actions += ["Schlag ", "Tritt ", "Sprung ", "Drehen "][group - Art.Fighter.PAD_PUNCH]
-	text("Tasten  %s" % (actions.strip_edges() if not actions.is_empty() else "—"), 30, 188, 9, MUTED)
+			actions.append(tr(action_keys[group - Art.Fighter.PAD_PUNCH]))
+	text(tr("INPUT_BUTTONS") % (" ".join(actions) if not actions.is_empty() else "—"), 30, 188, 9, MUTED)
 	var action: String = game.training.fighter.action
-	var applied: String = {"idle": "Bereit", "duck": "Ducken", "roll_forward": "Vorwärtsrolle", "roll_back": "Rückwärtsrolle",
-		"turn_duck_punch": "Tiefer Fauststoß mit Drehung"}.get(action, action)
+	var applied: String = {
+		"duck": "MOVE_DUCK", "roll_forward": "MOVE_ROLL_FORWARD", "roll_back": "MOVE_ROLL_BACK",
+		"turn_duck_punch": "MOVE_SPIN_CROUCH_PUNCH", "landing": "MOVE_LANDING", "down": "MOVE_DOWN",
+	}.get(action, "MOVE_READY")
 	for lesson in game.training.LESSONS:
 		if lesson[0] == action:
 			applied = lesson[1]
-	text("Figur   %s" % applied, 30, 205, 9, PAPER)
+	text(tr("INPUT_FIGHTER_ACTION") % tr(applied), 30, 205, 9, PAPER)
 
 func direction_label(direction: Vector2i) -> String:
-	return ["↖", "↑", "↗", "←", "Neutral", "→", "↙", "↓", "↘"][(direction.y + 1) * 3 + direction.x + 1]
+	return ["↖", "↑", "↗", "←", tr("INPUT_NEUTRAL"), "→", "↙", "↓", "↘"][(direction.y + 1) * 3 + direction.x + 1]
 
 func draw_survival() -> void:
 	var state = game.survival
@@ -247,17 +264,17 @@ func draw_survival() -> void:
 				draw_grenade(at, hazard.fuse, hazard.deflected)
 	for effect in state.effects:
 		draw_survival_effect(Vector2(effect.x, effect.y), effect.life, state.mode)
-	art.draw_fighter(self, position.round(), fighter.face, 0, fighter.action, fighter.age)
+	art.draw_fighter(self, position.round(), fighter.face, 0, fighter.action, fighter.age, GROUND, game.player_styles[0])
 	panel(Rect2(19, 13, 602, 65))
-	text("%d  /  %s" % [state.mode + 1, String(state.TITLES[state.mode]).to_upper()], 30, 35, 20, GOLD, DISPLAY_FONT)
-	text(state.HINTS[state.mode], 30, 59, 9, PAPER)
-	right_text("ZEIT  %s" % state.time_text(state.ticks), 606, 34, 12, PAPER)
-	right_text("BEST  %s" % state.time_text(state.best_time(state.mode)), 606, 54, 10, MUTED)
+	text("%d  /  %s" % [state.mode + 1, tr(state.TITLES[state.mode]).to_upper()], 30, 35, 20, GOLD, DISPLAY_FONT)
+	text(tr(state.HINTS[state.mode]), 30, 59, 9, PAPER)
+	right_text(tr("SURVIVAL_TIME") % state.time_text(state.ticks), 606, 34, 12, PAPER)
+	right_text(tr("SURVIVAL_BEST") % state.time_text(state.best_time(state.mode)), 606, 54, 10, MUTED)
 	var instruction: String = [
-		"↑ + X/LT Sprung  ·  ↓ + B/RT Fußfeger  ·  Start Pause",
-		"↓ Ducken  ·  ↑ + X/LT Sprung  ·  Start Pause",
-		"Hoch: ↑ + A/RB  ·  Mitte: Vorne + B/RT  ·  Tief: ↓ + B/RT",
-		"↓ + B/RT Fußfeger  ·  Vorne + B/RT Tritt  ·  Start Pause",
+		tr("SURVIVAL_BARRELS_CONTROLS"),
+		tr("SURVIVAL_ARROWS_CONTROLS"),
+		tr("SURVIVAL_PLATES_CONTROLS"),
+		tr("SURVIVAL_GRENADES_CONTROLS"),
 	][state.mode]
 	footer(instruction)
 
@@ -344,17 +361,17 @@ func draw_bonus() -> void:
 	var state = game.bonus
 	panel(Rect2(19, 13, 212, 43))
 	draw_rect(Rect2(19, 13, 2, 43), GOLD)
-	text("BÄLLE ABWEHREN" if state.kind == "balls" else "BOMBEN TRETEN", 28, 32, 18, PAPER, DISPLAY_FONT)
-	var subtitle := "TEST"
+	text(tr("BONUS_BALLS") if state.kind == "balls" else tr("BONUS_BOMBS"), 28, 32, 18, PAPER, DISPLAY_FONT)
+	var subtitle := tr("BONUS_TEST")
 	if state.guided_balls:
-		subtitle = "BALLTEST %s  ·  %d FPS" % [version, Engine.get_frames_per_second()]
+		subtitle = tr("BONUS_BALL_VERSION") % [version, Engine.get_frames_per_second()]
 		if game.practice_cpu:
-			subtitle = "CPU  ·  %s  ·  %d FPS" % [version, Engine.get_frames_per_second()]
+			subtitle = tr("BONUS_CPU_VERSION") % [version, Engine.get_frames_per_second()]
 	text(subtitle, 29, 46, 8, GOLD)
 	panel(Rect2(451, 13, 170, 43))
-	text("PUNKTE", 462, 28, 9, MUTED)
+	text(tr("BONUS_SCORE"), 462, 28, 9, MUTED)
 	right_text("%05d" % state.score, 610, 28, 11, PAPER)
-	text("VERSUCHE" if state.guided_balls else "GESCHAFFT", 462, 45, 9, MUTED)
+	text(tr("BONUS_ATTEMPTS") if state.guided_balls else tr("RESULT_CLEARED"), 462, 45, 9, MUTED)
 	var total: int = state.ball_limit() if state.kind == "balls" else state.BOMB_LIMIT
 	right_text("%02d / %02d" % [state.resolved, total], 610, 45, 10, GOLD)
 	var palette := 0
@@ -363,7 +380,7 @@ func draw_bonus() -> void:
 	if state.kind == "balls":
 		if pose != "down":
 			pose = ["shield_high", "shield_middle", "shield_low"][state.guard + 1]
-		art.draw_fighter(self, Vector2(state.x, GROUND), state.face, palette, pose, age)
+		art.draw_fighter(self, Vector2(state.x, GROUND), state.face, palette, pose, age, GROUND, game.player_styles[0])
 		if pose != "down" and pose != "shield_low":
 			draw_shield(Vector2(state.x + 15 * state.face, state.shield_y()))
 		for ball in state.outgoing:
@@ -373,43 +390,43 @@ func draw_bonus() -> void:
 		if state.guided_balls:
 			draw_ball_practice_hint(state)
 			if game.practice_cpu:
-				footer("Computer spielt   ·   Esc / Start  Pause")
+				footer(tr("BONUS_CPU_CONTROLS"))
 			else:
-				footer("WASD / Pfeile / Gamepad  Schild ausrichten   ·   Esc / Start  Pause")
+				footer(tr("BONUS_PRACTICE_CONTROLS"))
 		else:
-			footer("← / →  Seite   ·   ↑ / ↓  Schildhöhe   ·   ↓  Ducken   ·   Esc / Start  Pause")
+			footer(tr("BONUS_BALL_CONTROLS"))
 	else:
 		if state.kick > 0 and pose != "down":
 			pose = "sweep" if state.kick_low else "shin"
 			age = 4 + (22 - state.kick) * 5 / 4
 		elif state.moving and pose != "down":
 			pose = "walk"
-		art.draw_fighter(self, Vector2(roundf(state.x), GROUND), state.face, palette, pose, age)
+		art.draw_fighter(self, Vector2(roundf(state.x), GROUND), state.face, palette, pose, age, GROUND, game.player_styles[0])
 		for bomb in state.bombs:
 			draw_bomb(bomb, state.clock)
-		footer("← / → Laufen  ·  Richtung + B/RT Tritt  ·  Esc / Start Pause")
+		footer(tr("BONUS_BOMB_CONTROLS"))
 	if state.signal_time > 0 and not state.finished:
-		center_text(state.signal_text, int(state.x), 225 - ((34 - state.signal_time) >> 1), 12, GOLD)
+		center_text(tr(state.signal_text), int(state.x), 225 - ((34 - state.signal_time) >> 1), 12, GOLD)
 	if game.banner > 0 and game.phase == "bonus":
-		banner("BÄLLE ABWEHREN" if state.kind == "balls" else "BOMBEN TRETEN", "Schild auf Anflugseite und Höhe ausrichten" if state.kind == "balls" else "Bomben wegtreten oder Abstand halten")
+		banner(tr("BONUS_BALLS") if state.kind == "balls" else tr("BONUS_BOMBS"), tr("BONUS_BALL_INTRO") if state.kind == "balls" else tr("BONUS_BOMB_INTRO"))
 
 func draw_ball_practice_hint(state) -> void:
 	if state.finished:
 		return
 	panel(Rect2(242, 13, 198, 43))
 	if state.ball.is_empty():
-		center_text("NÄCHSTER BALL", 341, 38, 10, MUTED)
+		center_text(tr("BONUS_NEXT_BALL"), 341, 38, 10, MUTED)
 		return
 	var ball: Dictionary = state.ball
-	var from_side := "LINKS" if ball.side == -1 else "RECHTS"
+	var from_side := tr("BONUS_LEFT") if ball.side == -1 else tr("BONUS_RIGHT")
 	var height_index := int(ball.color)
-	var height: String = ["UNTEN", "MITTE", "OBEN"][height_index]
+	var height: String = [tr("BONUS_LOW"), tr("BONUS_MID"), tr("BONUS_HIGH")][height_index]
 	var aligned: bool = state.face == ball.side and is_equal_approx(state.shield_y(), float(ball.target_y))
 	center_text("%s  /  %s" % [from_side, height], 341, 29, 12, BALL_COLORS[height_index])
-	var hint := "Schild auf Seite und Höhe bringen"
+	var hint := tr("BONUS_SHIELD_HINT")
 	if game.practice_cpu:
-		hint = "CPU beobachtet den Ball"
-	center_text("Schild ausgerichtet" if aligned else hint, 341, 45, 9, PAPER)
+		hint = tr("BONUS_CPU_HINT")
+	center_text(tr("BONUS_SHIELD_ALIGNED") if aligned else hint, 341, 45, 9, PAPER)
 
 func draw_shield(at: Vector2) -> void:
 	var x := roundf(at.x)
@@ -464,34 +481,34 @@ func draw_overlay() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.04, 0.06, 0.12, 0.49))
 	panel(Rect2(172, 119, 296, 134))
 	draw_rect(Rect2(172, 119, 296, 2), GOLD)
-	var title := "PAUSE"
+	var title := tr("TITLE_PAUSE")
 	var detail: String = game.message
 	var score_line := ""
 	if game.phase == "round_end":
 		var state = game.tournament
 		if game.campaign.active and game.campaign.finished:
-			title = "QUALIFIZIERT" if game.campaign.qualified else "TURNIER BEENDET"
-			var country: String = Campaign.LOCATIONS[game.campaign.location].country
-			detail = "%s gewinnt in %s" % [fighter_name(game.campaign.winner), country]
+			title = tr("RESULT_QUALIFIED") if game.campaign.qualified else tr("RESULT_TOURNAMENT_OVER")
+			var country := Campaign.country_name(Campaign.LOCATIONS[game.campaign.location].country)
+			detail = tr("RESULT_LOCATION_WINNER") % [fighter_name(game.campaign.winner), country]
 			if not game.campaign.has_next_location() and game.tournament_seats[game.campaign.winner] != -2:
-				title = "TURNIER GEWONNEN"
+				title = tr("RESULT_TOURNAMENT_WON")
 		elif state.winners.size() > 1:
-			title = "UNENTSCHIEDEN"
+			title = tr("RESULT_DRAW")
 		else:
 			var slot: int = game.campaign.roster[state.winners[0]] if game.campaign.active else state.winners[0]
-			title = fighter_name(slot) + " GEWINNT"
+			title = tr("RESULT_FIGHTER_WINS") % fighter_name(slot)
 		if game.campaign.active:
-			score_line = "%d  :  %d  :  %d Siege" % [game.campaign.wins[0], game.campaign.wins[1], game.campaign.wins[2]]
+			score_line = tr("RESULT_WIN_COUNTS") % [game.campaign.wins[0], game.campaign.wins[1], game.campaign.wins[2]]
 			if not game.campaign.finished and game.campaign.round >= game.campaign.ROUNDS_PER_LOCATION:
-				detail = "Die Führenden kämpfen um den nächsten Treffer."
+				detail = tr("RESULT_TIEBREAK_HINT")
 		elif state.match_over:
-			detail = "Turnier beendet  ·  Spieler %d: %06d Punkte" % [state.eliminated + 1, state.fighters[state.eliminated].total]
+			detail = tr("RESULT_TOURNAMENT_SCORE") % [state.eliminated + 1, state.fighters[state.eliminated].total]
 		elif state.eliminated >= 0:
-			detail = "Spieler %d ausgeschieden. Der Computer übernimmt." % (state.eliminated + 1)
+			detail = tr("RESULT_ELIMINATED") % (state.eliminated + 1)
 		elif state.time_bonus > 0:
-			detail = "+%d Zeitbonus" % state.time_bonus
+			detail = tr("RESULT_TIME_BONUS") % state.time_bonus
 		else:
-			detail = "Runde %d beendet" % state.round_number
+			detail = tr("RESULT_ROUND_OVER") % state.round_number
 		if not game.campaign.active:
 			var points := PackedStringArray()
 			for fighter in state.fighters:
@@ -499,48 +516,48 @@ func draw_overlay() -> void:
 			score_line = "  :  ".join(points)
 	elif game.phase == "bonus_end":
 		if game.bonus.ball_practice:
-			title = "CPU-RUNDE BEENDET" if game.practice_cpu else "ÜBUNG BEENDET"
-			detail = "%d von %d Bällen abgewehrt" % [game.bonus.score / 100, game.bonus.ball_limit()]
+			title = tr("RESULT_CPU_PRACTICE_OVER") if game.practice_cpu else tr("RESULT_PRACTICE_OVER")
+			detail = tr("RESULT_BALLS_DEFLECTED") % [game.bonus.score / 100, game.bonus.ball_limit()]
 		else:
-			title = "GESCHAFFT" if game.bonus.survived else "BONUS BEENDET"
-			detail = "%d Punkte" % game.bonus.score
+			title = tr("RESULT_CLEARED") if game.bonus.survived else tr("RESULT_BONUS_OVER")
+			detail = tr("RESULT_POINTS") % game.bonus.score
 	elif game.phase == "training_end":
-		title = "TRAINING GESCHAFFT"
-		detail = "Alle %d Manöver ausgeführt" % game.training.LESSONS.size()
+		title = tr("RESULT_TRAINING_COMPLETE")
+		detail = tr("RESULT_MOVES_COMPLETE") % game.training.LESSONS.size()
 	elif game.phase == "survival_end":
 		var state = game.survival
-		title = "NEUE BESTZEIT" if state.record else "TRAINING BEENDET"
+		title = tr("RESULT_NEW_RECORD") if state.record else tr("RESULT_TRAINING_OVER")
 		score_line = state.time_text(state.ticks)
-		detail = "%s  ·  Bestzeit %s" % [state.TITLES[state.mode], state.time_text(state.best_time(state.mode))]
+		detail = tr("RESULT_BEST_TIME") % [tr(state.TITLES[state.mode]), state.time_text(state.best_time(state.mode))]
 	center_text(title, 320, 158, 34, PAPER, DISPLAY_FONT)
 	if not score_line.is_empty():
 		center_text(score_line, 320, 177, 12, GOLD)
 	center_text(detail, 320, 194, 9, MUTED)
 
 func fighter_name(slot: int) -> String:
-	return ["WEISS", "ROT", "BLAU"][slot]
+	return [tr("FIGHTER_WHITE"), tr("FIGHTER_RED"), tr("FIGHTER_BLUE")][slot]
 
 func draw_help() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.04, 0.06, 0.12, 0.74))
 	panel(Rect2(12, 14, 616, 322))
 	draw_rect(Rect2(12, 14, 616, 2), GOLD)
-	text("STEUERUNG", 26, 46, 27, PAPER, DISPLAY_FONT)
-	text("A/RB Schlag   B/RT Tritt   X/LT Sprung/Rolle   LB Umdrehen", 26, 65, 10, PAPER)
-	text("Tastatur WASD + F, E drehen   ·   Y/H Hilfe   ·   Start/Esc Pause", 26, 83, 9, MUTED)
-	text("STICK", 26, 105, 9, GOLD)
+	text(tr("TITLE_CONTROLS"), 26, 46, 27, PAPER, DISPLAY_FONT)
+	text(tr("HELP_GAMEPAD"), 26, 65, 10, PAPER)
+	text(tr("HELP_KEYBOARD"), 26, 83, 9, MUTED)
+	text(tr("HELP_STICK"), 26, 105, 9, GOLD)
 	text("A / RB", 185, 105, 9, GOLD)
 	text("B / RT", 340, 105, 9, GOLD)
 	text("X / LT", 478, 105, 9, GOLD)
 	var rows := [
-		["Neutral", "—", "—", "—"],
-		["Oben", "Kopfstoß", "Hoher Tritt", "Sprung"],
-		["Vorne oben", "Schlag zum Kopf", "Hoher Tritt", "Split / Doppelkick"],
-		["Vorne", "Fauststoß", "Bauchtritt", "Sprungtritt"],
-		["Vorne unten", "Geduckter Fauststoß", "Schienbeintritt", "Vorwärtsrolle"],
-		["Unten", "Geduckter Fauststoß", "Fußfeger", "Sprung"],
-		["Hinten unten", "Fauststoß tief + Dreh.", "Rückwärtsfeger", "Rückwärtsrolle"],
-		["Hinten", "Fauststoß + Drehung", "Tritt + Drehung", "Rückwärtssalto"],
-		["Hinten oben", "Fauststoß + Drehung", "Tritt + Drehung", "Split / Doppelkick"],
+		[tr("INPUT_NEUTRAL"), "—", "—", "—"],
+		[tr("HELP_UP"), tr("MOVE_HEADBUTT"), tr("MOVE_HIGH_KICK"), tr("MOVE_JUMP")],
+		[tr("HELP_UP_FORWARD"), tr("HELP_HEAD_PUNCH"), tr("MOVE_HIGH_KICK"), tr("MOVE_DOUBLE_KICK")],
+		[tr("HELP_FORWARD"), tr("MOVE_PUNCH"), tr("MOVE_BODY_KICK"), tr("MOVE_FLYING_KICK")],
+		[tr("HELP_DOWN_FORWARD"), tr("HELP_CROUCH_PUNCH"), tr("MOVE_SHIN_KICK"), tr("MOVE_ROLL_FORWARD")],
+		[tr("HELP_DOWN"), tr("HELP_CROUCH_PUNCH"), tr("MOVE_SWEEP"), tr("MOVE_JUMP")],
+		[tr("HELP_DOWN_BACK"), tr("HELP_SPIN_CROUCH_PUNCH"), tr("MOVE_BACK_SWEEP"), tr("MOVE_ROLL_BACK")],
+		[tr("HELP_BACK"), tr("HELP_SPIN_PUNCH"), tr("HELP_SPIN_KICK"), tr("MOVE_BACKFLIP")],
+		[tr("HELP_UP_BACK"), tr("HELP_SPIN_PUNCH"), tr("HELP_SPIN_KICK"), tr("MOVE_DOUBLE_KICK")],
 	]
 	for i in rows.size():
 		var y := 122 + 15 * i
@@ -549,9 +566,9 @@ func draw_help() -> void:
 		text(rows[i][1], 185, y, 8, PAPER)
 		text(rows[i][2], 340, y, 8, PAPER)
 		text(rows[i][3], 478, y, 8, PAPER)
-	text("Vorne/hinten beziehen sich auf die Blickrichtung. Stick allein: Gehen/Ducken.", 26, 265, 9, MUTED)
-	text("Richtung wählen, Taste antippen. Halten wiederholt keine Attacke.", 26, 281, 9, GOLD)
-	text("Sandsack: View/R zurücksetzen   ·   F11 Vollbild", 26, 297, 9, MUTED)
+	text(tr("HELP_FACING"), 26, 265, 9, MUTED)
+	text(tr("HELP_TAP_ACTION"), 26, 281, 9, GOLD)
+	text(tr("HELP_UTILITIES"), 26, 297, 9, MUTED)
 
 func banner(title: String, detail: String) -> void:
 	panel(Rect2(165, 123, 310, 61))

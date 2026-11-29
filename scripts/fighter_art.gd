@@ -2,6 +2,16 @@ extends RefCounted
 
 const Fighter = preload("res://scripts/fighter.gd")
 const SPRITES = preload("res://assets/karateka.png")
+const STYLES := {
+	"Japan": {"name": "STYLE_KARATE", "atlas": SPRITES},
+	"Marokko": {"name": "STYLE_KICKBOXING", "atlas": preload("res://assets/fighters/marokko.png")},
+	"Brasilien": {"name": "STYLE_CAPOEIRA", "atlas": preload("res://assets/fighters/brasilien.png")},
+	"Thailand": {"name": "STYLE_MUAY_THAI", "atlas": preload("res://assets/muay-thai.png")},
+	"Südkorea": {"name": "STYLE_TAEKWONDO", "atlas": preload("res://assets/fighters/suedkorea.png")},
+	"Frankreich": {"name": "STYLE_SAVATE", "atlas": preload("res://assets/fighters/frankreich.png")},
+	"Indonesien": {"name": "STYLE_PENCAK_SILAT", "atlas": preload("res://assets/fighters/indonesien.png")},
+	"China": {"name": "STYLE_WUSHU", "atlas": preload("res://assets/fighters/china.png")},
+}
 const FRAME_SIZE := Vector2(108, 80)
 const ORIGIN := Vector2(54, 74)
 const FRAMES := {
@@ -17,7 +27,7 @@ const ATTACK_POSES := {"turn_punch": "punch", "turn_kick": "high", "turn_sweep":
 const SHIELD_POSES := {"shield_high": "block", "shield_middle": "guard_alt", "shield_low": "shield_low"}
 const WALK_CYCLE := ["walk_contact", "walk_pass", "walk_other_contact", "walk_other_pass"]
 
-func draw_fighter(canvas: Node2D, at: Vector2, facing: int, palette: int, action: String, age: int, shadow_y: float = 310.0) -> void:
+func draw_fighter(canvas: Node2D, at: Vector2, facing: int, palette: int, action: String, age: int, shadow_y: float = 310.0, country: String = "Japan") -> void:
 	var frame: int = FRAMES[pose_for(action, age)]
 	var shadow_width := 51 if frame == FRAMES.prone else 37
 	var shadow_opacity := lerpf(0.48, 0.22, clampf((shadow_y - at.y) / 34.0, 0.0, 1.0))
@@ -33,7 +43,7 @@ func draw_fighter(canvas: Node2D, at: Vector2, facing: int, palette: int, action
 		sprite_rect.position.y += 38
 	else:
 		canvas.draw_set_transform(at, 0.0, Vector2(facing, 1))
-	canvas.draw_texture_rect_region(SPRITES, sprite_rect, region)
+	canvas.draw_texture_rect_region(STYLES[country].atlas, sprite_rect, region)
 	canvas.draw_set_transform(Vector2.ZERO)
 
 func pose_for(action: String, age: int) -> String:

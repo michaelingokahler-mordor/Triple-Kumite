@@ -27,6 +27,7 @@ func run() -> void:
 		test_input()
 		test_survival()
 		test_survival_save_failure()
+		await test_language()
 		await test_game()
 		await test_computer_ball_practice()
 	for failure in failures:
@@ -595,12 +596,73 @@ func test_survival_save_failure() -> void:
 		"A shorter run can set a new record once saving is possible again")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
+func test_language() -> void:
+	var game = load("res://main.tscn").instantiate()
+	var path := OS.get_temp_dir().path_join("kumite-language-test-%d.cfg" % OS.get_process_id())
+	game.language_settings_path = path
+	root.add_child(game)
+	check(TranslationServer.get_locale() == "en", "A fresh profile starts in English")
+	game.menu_buttons[game.MenuItem.LANGUAGE].pressed.emit()
+	check(get_focus_owner_text() == "English", "The language menu focuses the active language")
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_DPAD_DOWN
+	pad.pressed = true
+	for step in game.overlay_buttons.size():
+		if get_focus_owner_text() == "Deutsch":
+			break
+		game._input(pad)
+	check(get_focus_owner_text() == "Deutsch", "The language menu offers German by its own name")
+	if get_focus_owner_text() == "Deutsch":
+		pad.button_index = JOY_BUTTON_A
+		game._input(pad)
+		check(game.phase == "menu" and game.menu_buttons[game.MenuItem.TOURNAMENT].text == "Turnier  /  1 gegen 1 gegen 1",
+			"Selecting German with a gamepad immediately translates the main menu")
+	game.queue_free()
+	await process_frame
+	game = load("res://main.tscn").instantiate()
+	game.language_settings_path = path
+	root.add_child(game)
+	check(TranslationServer.get_locale() == "de", "A saved German choice overrides the English default on restart")
+	game.menu_buttons[game.MenuItem.LANGUAGE].pressed.emit()
+	var english: Button = null
+	for button in game.overlay_buttons:
+		if button.text == "English":
+			english = button
+	check(english != null, "The language menu offers English by its own name")
+	if english != null:
+		english.pressed.emit()
+		check(game.phase == "menu" and game.menu_buttons[game.MenuItem.TOURNAMENT].text == "Tournament  /  1 vs 1 vs 1",
+			"The player can switch back to English")
+		game.show_training_menu()
+		check(game.overlay_buttons[0].text.begins_with("1  Barrels"), "English applies to training disciplines")
+		game.show_fighter_selection(false)
+		game.change_style(0, 1)
+		check(game.player_styles[0] == "Marokko" and "Morocco / Kickboxing" in game.style_buttons[0].text,
+			"Fighter selection translates the display without changing the style ID")
+		check("South\u00a0Korea" in game.campaign.route_text(), "The English tournament route translates country names")
+		game.start_bonus("balls", 0)
+		game.bonus.ball.x = 320.0
+		game.bonus.launch_wait = 0
+		game.bonus.tick(Vector3i.ZERO)
+		check(game.bonus.resolved == 1 and game.view.tr(game.bonus.signal_text) == "MISSED",
+			"A missed ball gives English feedback after a language switch")
+	game.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+func get_focus_owner_text() -> String:
+	var focused := root.gui_get_focus_owner() as Button
+	return focused.text if focused else ""
+
 func test_game() -> void:
 	var game = load("res://main.tscn").instantiate()
+	game.language_settings_path = OS.get_temp_dir().path_join("kumite-fresh-profile-%d.cfg" % OS.get_process_id())
 	root.add_child(game)
+	TranslationServer.set_locale("de")
+	game.show_menu()
 	game.set_physics_process(false)
-	check(game.menu_buttons.size() == 5, "New main menu exposes tournament, training and testing")
-	if game.menu_buttons.size() != 5:
+	check(game.menu_buttons.size() == 7, "Main menu includes fighter selection and language settings")
+	if game.menu_buttons.size() != 7:
 		game.queue_free()
 		await process_frame
 		return
@@ -617,7 +679,17 @@ func test_game() -> void:
 	game.show_tournament_setup()
 	game.setup_index = 0
 	game.overlay_buttons[1].pressed.emit()
+	check(game.phase == "fighter_menu" and game.style_buttons.size() == 1, "One human chooses a tournament style")
+	for venue in game.Campaign.LOCATIONS:
+		check(game.player_styles[0] == venue.country, "Fighter selection offers " + venue.country)
+		game.move_horizontal(1)
+	check(game.player_styles[0] == "Japan", "The selector wraps to Japan")
+	game.move_horizontal(-1)
+	check(game.player_styles[0] == "China", "Left wraps to the Chinese Wushu fighter")
+	game.overlay_buttons[1].pressed.emit()
 	check(game.phase == "fight" and game.campaign.active and game.pads == [-1, -2, -2], "Tournament starts as 1:1:1")
+	check(game.fight_style(0) == "China" and game.fight_style(1) == "Japan" and game.fight_style(2) == "Japan",
+		"Player choice and local opponents in Japan")
 	check(game.announcer.playing and game.announcer.stream.resource_path.ends_with("/japan.wav"),
 		"The opening venue plays the Japan announcement")
 	game.show_pause()
@@ -656,6 +728,8 @@ func test_game() -> void:
 		"Morocco starts a fresh set of three rounds")
 	check(game.announcer.playing and game.announcer.stream.resource_path.ends_with("/morocco.wav"),
 		"The new venue plays the Morocco announcement")
+	check(game.fight_style(0) == "China" and game.fight_style(1) == "Marokko" and game.fight_style(2) == "Marokko",
+		"Two local kickboxers challenge the returning Wushu player")
 	for i in 3:
 		close_campaign_round(game, 0 if i < 2 else 1)
 		if i < 2:
@@ -673,6 +747,8 @@ func test_game() -> void:
 		check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS,
 			"%s renders its high-resolution background at window resolution" % stop[1])
 		var country: String = game.Campaign.LOCATIONS[game.campaign.location].country
+		check(game.fight_style(0) == "China" and game.fight_style(1) == country and game.fight_style(2) == country,
+			"Returning player retains Wushu and both opponents use the venue style in " + country)
 		check(game.announcer.playing and game.announcer.stream == game.Campaign.COUNTRY_CALLS.get(country),
 			"%s plays its country call on arrival" % stop[1])
 		for i in 3:
@@ -761,6 +837,7 @@ func close_campaign_round(game, winner: int) -> void:
 
 func test_computer_ball_practice() -> void:
 	var game = load("res://main.tscn").instantiate()
+	game.language_settings_path = OS.get_temp_dir().path_join("kumite-fresh-profile-%d.cfg" % OS.get_process_id())
 	root.add_child(game)
 	game.set_physics_process(false)
 	# This accelerated test exercises scoring, so leave audio playback to the graphical run.
@@ -768,7 +845,7 @@ func test_computer_ball_practice() -> void:
 	game.show_test_menu()
 	var demo: Button = null
 	for button in game.overlay_buttons:
-		if button.text == "Computer / Bälle abwehren":
+		if button.text == "CPU / Deflect Balls":
 			demo = button
 			break
 	check(demo != null, "The main menu offers a computer shield demo")
