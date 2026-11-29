@@ -5,6 +5,8 @@ const LOCATIONS := [
 	{"country": "Marokko", "venue": "Kasbah", "background": preload("res://assets/arena-morocco.png")},
 	{"country": "Brasilien", "venue": "Rio de Janeiro", "background": preload("res://assets/arena-rio.png"),
 		"shader": preload("res://assets/rio_surf.gdshader")},
+	{"country": "Thailand", "venue": "Bangkok · Wat Arun", "background": preload("res://assets/arena-bangkok.png"),
+		"shader": preload("res://assets/bangkok_reflection.gdshader")},
 ]
 const ROUNDS_PER_LOCATION := 3
 
@@ -62,7 +64,7 @@ func route_text() -> String:
 	var countries := PackedStringArray()
 	for stop in LOCATIONS:
 		countries.append(stop.country)
-	return "  →  ".join(countries)
+	return " → ".join(countries)
 
 func next_round() -> void:
 	if not deciding and round == ROUNDS_PER_LOCATION:

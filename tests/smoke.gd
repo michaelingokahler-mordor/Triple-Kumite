@@ -650,8 +650,19 @@ func test_game() -> void:
 			close_campaign_round(game, 0 if i < 2 else 2)
 			if i < 2:
 				game.advance()
-		check(game.campaign.finished and game.campaign.winner == 0 and not game.campaign.qualified
-			and game.overlay_buttons[0].text == "Hauptmenü", "Rio concludes the tournament")
+		check(game.campaign.finished and game.campaign.qualified and game.overlay_buttons[0].text == "Nach Thailand",
+			"A local winner in Rio can continue to Thailand")
+		if game.campaign.qualified:
+			game.advance()
+			check(game.phase == "fight" and game.campaign.location == 3 and game.campaign.round == 1
+				and game.campaign.wins == [0, 0, 0] and game.pads == [-1, -2, -2],
+				"Bangkok starts a fresh set with the returning player and two CPU fighters")
+			for i in 3:
+				close_campaign_round(game, 0)
+				if i < 2:
+					game.advance()
+			check(game.campaign.finished and game.campaign.winner == 0 and not game.campaign.qualified
+				and game.overlay_buttons[0].text == "Hauptmenü", "Bangkok concludes the tournament")
 	game.advance()
 	check(game.phase == "menu" and root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT,
 		"Tournament final leads back to the main menu at the original display scale")
