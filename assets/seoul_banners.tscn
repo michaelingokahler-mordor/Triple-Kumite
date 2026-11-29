@@ -1,0 +1,40 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/seoul-banner-stand.png" id="1_stand"]
+[ext_resource type="Texture2D" path="res://assets/seoul-banner-cloth.png" id="2_cloth"]
+[ext_resource type="Shader" path="res://assets/seoul_banner_wind.gdshader" id="3_wind"]
+
+[sub_resource type="ShaderMaterial" id="Wind_left"]
+shader = ExtResource("3_wind")
+
+[sub_resource type="ShaderMaterial" id="Wind_right"]
+shader = ExtResource("3_wind")
+shader_parameter/delay_seconds = 0.5
+
+[node name="SeoulBanners" type="Node2D"]
+
+[node name="LeftStand" type="Sprite2D" parent="."]
+position = Vector2(165, 601)
+texture = ExtResource("1_stand")
+centered = false
+offset = Vector2(-60, -16)
+
+[node name="Cloth" type="Sprite2D" parent="LeftStand"]
+material = SubResource("Wind_left")
+texture_filter = 2
+texture = ExtResource("2_cloth")
+centered = false
+offset = Vector2(-28, 0)
+
+[node name="RightStand" type="Sprite2D" parent="."]
+position = Vector2(1755, 601)
+texture = ExtResource("1_stand")
+centered = false
+offset = Vector2(-60, -16)
+
+[node name="Cloth" type="Sprite2D" parent="RightStand"]
+material = SubResource("Wind_right")
+texture_filter = 2
+texture = ExtResource("2_cloth")
+centered = false
+offset = Vector2(-28, 0)

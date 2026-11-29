@@ -1,0 +1,8 @@
+[gd_resource type="FontVariation" load_steps=3 format=3]
+
+[ext_resource type="FontFile" path="res://assets/IBMPlexMono-Medium.ttf" id="1_mono"]
+[ext_resource type="FontFile" path="res://assets/KumiteHangul-Medium.ttf" id="2_hangul"]
+
+[resource]
+base_font = ExtResource("1_mono")
+fallbacks = Array[Font]([ExtResource("2_hangul")])

@@ -639,30 +639,25 @@ func test_game() -> void:
 			game.advance()
 	check(game.campaign.finished and game.campaign.qualified and game.overlay_buttons[0].text == "Nach Brasilien",
 		"A local winner in Morocco can continue to Brazil")
-	if game.campaign.qualified:
+	for stop in [[2, "Rio", "Thailand"], [3, "Bangkok", "Südkorea"], [4, "Seoul", ""]]:
+		if not game.campaign.qualified:
+			break
 		game.advance()
-		check(game.phase == "fight" and game.campaign.location == 2 and game.campaign.round == 1
+		check(game.phase == "fight" and game.campaign.location == stop[0] and game.campaign.round == 1
 			and game.campaign.wins == [0, 0, 0] and game.pads == [-1, -2, -2],
-			"Rio starts a fresh set with the returning player and two CPU fighters")
+			"%s starts a fresh set with the returning player and two CPU fighters" % stop[1])
 		check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS,
-			"Rio renders its high-resolution background at window resolution")
+			"%s renders its high-resolution background at window resolution" % stop[1])
 		for i in 3:
 			close_campaign_round(game, 0 if i < 2 else 2)
 			if i < 2:
 				game.advance()
-		check(game.campaign.finished and game.campaign.qualified and game.overlay_buttons[0].text == "Nach Thailand",
-			"A local winner in Rio can continue to Thailand")
-		if game.campaign.qualified:
-			game.advance()
-			check(game.phase == "fight" and game.campaign.location == 3 and game.campaign.round == 1
-				and game.campaign.wins == [0, 0, 0] and game.pads == [-1, -2, -2],
-				"Bangkok starts a fresh set with the returning player and two CPU fighters")
-			for i in 3:
-				close_campaign_round(game, 0)
-				if i < 2:
-					game.advance()
+		if stop[2] != "":
+			check(game.campaign.finished and game.campaign.qualified and game.overlay_buttons[0].text == "Nach " + stop[2],
+				"A local winner in %s can continue to %s" % [stop[1], stop[2]])
+		else:
 			check(game.campaign.finished and game.campaign.winner == 0 and not game.campaign.qualified
-				and game.overlay_buttons[0].text == "Hauptmenü", "Bangkok concludes the tournament")
+				and game.overlay_buttons[0].text == "Hauptmenü", "Seoul concludes the tournament")
 	game.advance()
 	check(game.phase == "menu" and root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT,
 		"Tournament final leads back to the main menu at the original display scale")

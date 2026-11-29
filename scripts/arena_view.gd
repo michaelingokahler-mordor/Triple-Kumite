@@ -5,6 +5,7 @@ const Campaign = preload("res://scripts/campaign.gd")
 const WATER = preload("res://assets/arena-ripples.png")
 const DISPLAY_FONT = preload("res://assets/BarlowCondensed-ExtraBold.ttf")
 const MONO_FONT = preload("res://assets/IBMPlexMono-Medium.ttf")
+const VENUE_FONT = preload("res://assets/venue_font.tres")
 const GROUND := 310
 const INK := Color("111725")
 const PAPER := Color("f5eddf")
@@ -17,6 +18,7 @@ var game
 var art := Art.new()
 var background := Sprite2D.new()
 var background_material := ShaderMaterial.new()
+var scenery: Node2D
 var elapsed := 0.0
 var version: String = ProjectSettings.get_setting("application/config/version")
 
@@ -39,6 +41,13 @@ func _draw() -> void:
 		background.scale = Vector2(640, 360) / background.texture.get_size()
 		background_material.shader = venue.get("shader")
 		background.material = background_material if background_material.shader else null
+		if scenery:
+			background.remove_child(scenery)
+			scenery.queue_free()
+			scenery = null
+		if venue.has("scenery"):
+			scenery = venue.scenery.instantiate()
+			background.add_child(scenery)
 	if location == 0:
 		draw_water()
 	if game.phase in ["menu", "training_menu", "tournament_menu", "test_menu"]:
@@ -80,7 +89,8 @@ func draw_menu() -> void:
 			text("TESTEN", 34, 86, 48, GOLD, DISPLAY_FONT)
 		"tournament_menu":
 			text("TURNIER", 34, 91, 48, GOLD, DISPLAY_FONT)
-			text(game.campaign.route_text(), 36, 114, 10, MUTED)
+			draw_multiline_string(MONO_FONT, Vector2(36, 114), game.campaign.route_text(),
+				HORIZONTAL_ALIGNMENT_LEFT, 244, 10, -1, MUTED)
 			text("Freie Plätze übernimmt die CPU.", 36, 151, 9, MUTED)
 		_:
 			text("TRIPLE", 34, 78, 53, PAPER, DISPLAY_FONT)
@@ -543,7 +553,7 @@ func draw_help() -> void:
 func banner(title: String, detail: String) -> void:
 	panel(Rect2(165, 123, 310, 61))
 	center_text(title, 320, 151, 25, PAPER, DISPLAY_FONT)
-	center_text(detail, 320, 170, 9, GOLD)
+	center_text(detail, 320, 170, 9, GOLD, VENUE_FONT)
 
 func footer(label: String) -> void:
 	draw_rect(Rect2(0, 339, 640, 21), Color(0.06, 0.085, 0.15, 0.87))

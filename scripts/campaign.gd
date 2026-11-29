@@ -7,6 +7,8 @@ const LOCATIONS := [
 		"shader": preload("res://assets/rio_surf.gdshader")},
 	{"country": "Thailand", "venue": "Bangkok · Wat Arun", "background": preload("res://assets/arena-bangkok.png"),
 		"shader": preload("res://assets/bangkok_reflection.gdshader")},
+	{"country": "Südkorea", "venue": "Seoul 서울", "background": preload("res://assets/arena-seoul.png"),
+		"scenery": preload("res://assets/seoul_banners.tscn")},
 ]
 const ROUNDS_PER_LOCATION := 3
 
@@ -64,7 +66,8 @@ func route_text() -> String:
 	var countries := PackedStringArray()
 	for stop in LOCATIONS:
 		countries.append(stop.country)
-	return " → ".join(countries)
+	# Keep each arrow with its destination when the menu wraps the route.
+	return " →\u00a0".join(countries)
 
 func next_round() -> void:
 	if not deciding and round == ROUNDS_PER_LOCATION:
