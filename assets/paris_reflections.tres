@@ -1,0 +1,8 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://assets/paris_reflections.gdshader" id="1_reflections"]
+[ext_resource type="Texture2D" path="res://assets/paris-glass-map.png" id="2_glass"]
+
+[resource]
+shader = ExtResource("1_reflections")
+shader_parameter/glass_map = ExtResource("2_glass")

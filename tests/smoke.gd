@@ -639,7 +639,7 @@ func test_game() -> void:
 			game.advance()
 	check(game.campaign.finished and game.campaign.qualified and game.overlay_buttons[0].text == "Nach Brasilien",
 		"A local winner in Morocco can continue to Brazil")
-	for stop in [[2, "Rio", "Thailand"], [3, "Bangkok", "Südkorea"], [4, "Seoul", ""]]:
+	for stop in [[2, "Rio", "Thailand"], [3, "Bangkok", "Südkorea"], [4, "Seoul", "Frankreich"], [5, "Paris", ""]]:
 		if not game.campaign.qualified:
 			break
 		game.advance()
@@ -657,7 +657,7 @@ func test_game() -> void:
 				"A local winner in %s can continue to %s" % [stop[1], stop[2]])
 		else:
 			check(game.campaign.finished and game.campaign.winner == 0 and not game.campaign.qualified
-				and game.overlay_buttons[0].text == "Hauptmenü", "Seoul concludes the tournament")
+				and game.overlay_buttons[0].text == "Hauptmenü", "Paris concludes the current tournament")
 	game.advance()
 	check(game.phase == "menu" and root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT,
 		"Tournament final leads back to the main menu at the original display scale")

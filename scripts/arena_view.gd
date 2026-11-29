@@ -40,7 +40,7 @@ func _draw() -> void:
 		background.texture = venue.background
 		background.scale = Vector2(640, 360) / background.texture.get_size()
 		background_material.shader = venue.get("shader")
-		background.material = background_material if background_material.shader else null
+		background.material = venue.get("material", background_material if background_material.shader else null)
 		if scenery:
 			background.remove_child(scenery)
 			scenery.queue_free()

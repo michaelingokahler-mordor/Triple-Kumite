@@ -9,6 +9,8 @@ const LOCATIONS := [
 		"shader": preload("res://assets/bangkok_reflection.gdshader")},
 	{"country": "Südkorea", "venue": "Seoul 서울", "background": preload("res://assets/arena-seoul.png"),
 		"scenery": preload("res://assets/seoul_banners.tscn")},
+	{"country": "Frankreich", "venue": "Paris · Louvre", "background": preload("res://assets/arena-paris.png"),
+		"material": preload("res://assets/paris_reflections.tres")},
 ]
 const ROUNDS_PER_LOCATION := 3
 
