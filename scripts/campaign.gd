@@ -11,8 +11,20 @@ const LOCATIONS := [
 		"scenery": preload("res://assets/seoul_banners.tscn")},
 	{"country": "Frankreich", "venue": "Paris · Louvre", "background": preload("res://assets/arena-paris.png"),
 		"material": preload("res://assets/paris_reflections.tres")},
+	{"country": "Indonesien", "venue": "Java · Borobudur", "background": preload("res://assets/arena-borobudur.png"),
+		"material": preload("res://assets/borobudur_mist.tres")},
 ]
 const ROUNDS_PER_LOCATION := 3
+const COUNTRY_CALLS := {
+	"Japan": preload("res://assets/announcer/japan.wav"),
+	"Marokko": preload("res://assets/announcer/morocco.wav"),
+	"Brasilien": preload("res://assets/announcer/brazil.wav"),
+	"Thailand": preload("res://assets/announcer/thailand.wav"),
+	"Südkorea": preload("res://assets/announcer/south-korea.wav"),
+	"Frankreich": preload("res://assets/announcer/france.wav"),
+	"Indonesien": preload("res://assets/announcer/indonesia.wav"),
+	"China": preload("res://assets/announcer/china.wav"),
+}
 
 var active := false
 var location := 0

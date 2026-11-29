@@ -1,0 +1,8 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://assets/borobudur_mist.gdshader" id="1_mist"]
+[ext_resource type="Texture2D" path="res://assets/borobudur-mist-mask.png" id="2_mask"]
+
+[resource]
+shader = ExtResource("1_mist")
+shader_parameter/mist_mask = ExtResource("2_mask")

@@ -148,7 +148,7 @@ func draw_fight() -> void:
 		if game.campaign.active:
 			var stop: Dictionary = Campaign.LOCATIONS[game.campaign.location]
 			venue = "%s · %s" % [stop.country, stop.venue]
-		banner(round_label, venue if game.banner > 25 else "Kämpfen!")
+		banner(round_label, venue if game.banner > game.FIGHT_CUE_FRAMES else "Kämpfen!")
 	elif match_state.reset_left > 0 and game.phase == "fight":
 		if count == 2:
 			center_text("NEUER ANSATZ", 320, 73, 16, GOLD, DISPLAY_FONT)

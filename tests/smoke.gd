@@ -618,28 +618,52 @@ func test_game() -> void:
 	game.setup_index = 0
 	game.overlay_buttons[1].pressed.emit()
 	check(game.phase == "fight" and game.campaign.active and game.pads == [-1, -2, -2], "Tournament starts as 1:1:1")
+	check(game.announcer.playing and game.announcer.stream.resource_path.ends_with("/japan.wav"),
+		"The opening venue plays the Japan announcement")
+	game.show_pause()
+	check(game.announcer.stream_paused, "Pausing also pauses the country call")
+	game.resume_play()
+	game.show_help()
+	check(game.announcer.stream_paused, "Help holds the country call")
+	game.close_help()
+	check(game.announcer.playing and not game.announcer.stream_paused, "Returning resumes the country call")
+	for tick in 120:
+		game._physics_process(1.0 / 60.0)
+	check(game.banner == game.FIGHT_CUE_FRAMES + 1 and game.tournament.frames_left == game.Tournament.ROUND_FRAMES,
+		"The venue remains on screen and the clock stays frozen while the announcer speaks")
+	await create_timer(game.announcer.stream.get_length() + 0.4).timeout
+	check(not game.announcer.playing, "The country call ends on its own")
+	for tick in game.FIGHT_CUE_FRAMES + 1:
+		game._physics_process(1.0 / 60.0)
+	check(game.banner == 0 and game.tournament.frames_left < game.Tournament.ROUND_FRAMES,
+		"The fight starts after the country call and the fight cue")
 	for i in 3:
 		close_campaign_round(game, i)
 		if i < 2:
 			game.advance()
 			check(game.phase == "fight" and game.campaign.round == i + 2, "Normal tournament rounds advance directly to combat")
+			check(not game.announcer.playing, "Later rounds skip the country call")
 	check(game.campaign.wins == [1, 1, 1] and not game.campaign.finished, "A three-way tie calls for a deciding round")
 	game.advance()
 	check(game.campaign.deciding and game.tournament.sudden_death and game.tournament.fighters.size() == 3,
 		"Three tied fighters enter sudden death")
+	check(not game.announcer.playing, "Sudden death skips the country call")
 	close_campaign_round(game, 0)
 	check(game.campaign.qualified and game.overlay_buttons[0].text == "Nach Marokko",
 		"A local winner in Japan can continue to Morocco")
 	game.advance()
 	check(game.campaign.location == 1 and game.campaign.round == 1 and game.campaign.wins == [0, 0, 0],
 		"Morocco starts a fresh set of three rounds")
+	check(game.announcer.playing and game.announcer.stream.resource_path.ends_with("/morocco.wav"),
+		"The new venue plays the Morocco announcement")
 	for i in 3:
 		close_campaign_round(game, 0 if i < 2 else 1)
 		if i < 2:
 			game.advance()
 	check(game.campaign.finished and game.campaign.qualified and game.overlay_buttons[0].text == "Nach Brasilien",
 		"A local winner in Morocco can continue to Brazil")
-	for stop in [[2, "Rio", "Thailand"], [3, "Bangkok", "Südkorea"], [4, "Seoul", "Frankreich"], [5, "Paris", ""]]:
+	for stop in [[2, "Rio", "Thailand"], [3, "Bangkok", "Südkorea"], [4, "Seoul", "Frankreich"],
+			[5, "Paris", "Indonesien"], [6, "Borobudur", ""]]:
 		if not game.campaign.qualified:
 			break
 		game.advance()
@@ -648,6 +672,9 @@ func test_game() -> void:
 			"%s starts a fresh set with the returning player and two CPU fighters" % stop[1])
 		check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS,
 			"%s renders its high-resolution background at window resolution" % stop[1])
+		var country: String = game.Campaign.LOCATIONS[game.campaign.location].country
+		check(game.announcer.playing and game.announcer.stream == game.Campaign.COUNTRY_CALLS.get(country),
+			"%s plays its country call on arrival" % stop[1])
 		for i in 3:
 			close_campaign_round(game, 0 if i < 2 else 2)
 			if i < 2:
@@ -657,7 +684,7 @@ func test_game() -> void:
 				"A local winner in %s can continue to %s" % [stop[1], stop[2]])
 		else:
 			check(game.campaign.finished and game.campaign.winner == 0 and not game.campaign.qualified
-				and game.overlay_buttons[0].text == "Hauptmenü", "Paris concludes the current tournament")
+				and game.overlay_buttons[0].text == "Hauptmenü", "%s concludes the current tournament" % stop[1])
 	game.advance()
 	check(game.phase == "menu" and root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT,
 		"Tournament final leads back to the main menu at the original display scale")
@@ -721,8 +748,8 @@ func test_game() -> void:
 	game.overlay_buttons[4].pressed.emit()
 	check(game.phase == "bonus" and game.bonus.kind == "bombs", "Original bomb practice survives in Testen")
 	game.queue_free()
-	await process_frame
-	await process_frame
+	# The route test fast-forwards rounds, so several stopped calls can still await an audio mix.
+	await create_timer(0.5).timeout
 
 func close_campaign_round(game, winner: int) -> void:
 	if winner >= 0:

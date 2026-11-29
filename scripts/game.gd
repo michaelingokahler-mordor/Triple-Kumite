@@ -9,6 +9,7 @@ const Fighter = preload("res://scripts/fighter.gd")
 const LocalInput = preload("res://scripts/local_input.gd")
 const ArenaView = preload("res://scripts/arena_view.gd")
 const MONO_FONT = preload("res://assets/IBMPlexMono-Medium.ttf")
+const FIGHT_CUE_FRAMES := 25
 
 enum MenuItem { TOURNAMENT, TRAINING, TESTS, HELP, QUIT }
 
@@ -41,6 +42,7 @@ var message := ""
 var result_delay := 0
 var hit_sound: AudioStreamPlayer
 var tick_sound: AudioStreamPlayer
+var announcer := AudioStreamPlayer.new()
 
 func _ready() -> void:
 	view = ArenaView.new()
@@ -52,12 +54,14 @@ func _ready() -> void:
 	add_child(interface)
 	hit_sound = make_sound(false)
 	tick_sound = make_sound(true)
+	add_child(announcer)
 	survival.load_records()
 	Input.joy_connection_changed.connect(on_pad_connection)
 	get_window().focus_exited.connect(on_focus_lost)
 	show_menu()
 
 func show_menu() -> void:
+	announcer.stop()
 	campaign.active = false
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 	phase = "menu"
@@ -165,6 +169,10 @@ func start_campaign_round() -> void:
 		if tournament.humans[i]:
 			tournament.fighters[i].extra_windup = 0
 	start_fight()
+	if campaign.round == 1:
+		announcer.stream = Campaign.COUNTRY_CALLS.get(Campaign.LOCATIONS[campaign.location].country)
+		if announcer.stream:
+			announcer.play()
 	if missing_tournament_device() >= 0:
 		show_pause("Gamepad fehlt. Verbinde es und drücke eine Taste.")
 
@@ -177,6 +185,7 @@ func start_training_duel() -> void:
 	start_fight()
 
 func start_fight() -> void:
+	announcer.stop()
 	phase = "fight"
 	clear_player_actions()
 	Input.use_accumulated_input = false
@@ -286,6 +295,8 @@ func _physics_process(_delta: float) -> void:
 	if phase == "fight":
 		if banner > 0 and tournament.frames_left == Tournament.ROUND_FRAMES:
 			clear_player_actions()
+			if banner == FIGHT_CUE_FRAMES + 1 and announcer.playing:
+				return
 		banner = maxi(0, banner - 1)
 		if banner > 0 and tournament.frames_left == Tournament.ROUND_FRAMES:
 			return
@@ -412,6 +423,7 @@ func advance() -> void:
 		start_bonus(bonus.kind, 0, practice_cpu)
 
 func show_pause(reason: String = "") -> void:
+	announcer.stream_paused = true
 	clear_player_actions()
 	paused_from = phase
 	phase = "pause"
@@ -433,12 +445,14 @@ func resume_play() -> void:
 		message = "Gamepad fehlt. Verbinde es und drücke eine Taste."
 		return
 	phase = paused_from
+	announcer.stream_paused = false
 	clear_player_actions()
 	message = ""
 	clear_buttons()
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 func show_help() -> void:
+	announcer.stream_paused = true
 	clear_player_actions()
 	help_from = phase
 	phase = "help"
@@ -456,6 +470,7 @@ func close_help() -> void:
 		menu_buttons[MenuItem.HELP].grab_focus()
 	else:
 		phase = help_from
+		announcer.stream_paused = false
 		clear_buttons()
 		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 

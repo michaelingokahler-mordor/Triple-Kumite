@@ -248,6 +248,7 @@ func test_game_entry() -> void:
 	check(game.training.fighter.action == "jump", "A used to resume does not queue a punch")
 	game.show_tournament_setup()
 	game.start_campaign()
+	game.announcer.stop()
 	game.pads[0] = 7
 	game.tournament_seats[0] = 7
 	game.banner = 1
@@ -261,7 +262,8 @@ func test_game_entry() -> void:
 	check(not Fighter.ATTACKS.has(game.tournament.fighters[0].action)
 		and game.tournament.frames_left == 1799, "The final countdown tick discards pre-fight attack presses")
 	game.queue_free()
-	await process_frame
+	# Let the audio mixer retire the stopped opening announcement before quitting.
+	await create_timer(0.5).timeout
 	integration_finished = true
 
 func test_turning_threat_and_legacy_input() -> void:
