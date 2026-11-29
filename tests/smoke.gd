@@ -663,7 +663,7 @@ func test_game() -> void:
 	check(game.campaign.finished and game.campaign.qualified and game.overlay_buttons[0].text == "Nach Brasilien",
 		"A local winner in Morocco can continue to Brazil")
 	for stop in [[2, "Rio", "Thailand"], [3, "Bangkok", "Südkorea"], [4, "Seoul", "Frankreich"],
-			[5, "Paris", "Indonesien"], [6, "Borobudur", ""]]:
+			[5, "Paris", "Indonesien"], [6, "Borobudur", "China"], [7, "Jinshanling", ""]]:
 		if not game.campaign.qualified:
 			break
 		game.advance()

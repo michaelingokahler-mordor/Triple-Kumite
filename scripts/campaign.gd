@@ -13,6 +13,7 @@ const LOCATIONS := [
 		"material": preload("res://assets/paris_reflections.tres")},
 	{"country": "Indonesien", "venue": "Java · Borobudur", "background": preload("res://assets/arena-borobudur.png"),
 		"material": preload("res://assets/borobudur_mist.tres")},
+	{"country": "China", "venue": "Große Mauer · Jinshanling", "background": preload("res://assets/arena-jinshanling.png")},
 ]
 const ROUNDS_PER_LOCATION := 3
 const COUNTRY_CALLS := {

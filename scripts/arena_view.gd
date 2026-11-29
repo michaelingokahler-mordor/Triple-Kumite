@@ -90,7 +90,7 @@ func draw_menu() -> void:
 		"tournament_menu":
 			text("TURNIER", 34, 91, 48, GOLD, DISPLAY_FONT)
 			draw_multiline_string(MONO_FONT, Vector2(36, 114), game.campaign.route_text(),
-				HORIZONTAL_ALIGNMENT_LEFT, 244, 10, -1, MUTED)
+				HORIZONTAL_ALIGNMENT_LEFT, 244, 9, -1, MUTED)
 			text("Freie Plätze übernimmt die CPU.", 36, 151, 9, MUTED)
 		_:
 			text("TRIPLE", 34, 78, 53, PAPER, DISPLAY_FONT)
@@ -144,11 +144,14 @@ func draw_fight() -> void:
 	else:
 		center_text(round_label, timer_x, 51, 7, MUTED)
 	if game.banner > 0 and game.phase == "fight":
+		var title := round_label
 		var venue := "Bereit machen"
 		if game.campaign.active:
 			var stop: Dictionary = Campaign.LOCATIONS[game.campaign.location]
 			venue = "%s · %s" % [stop.country, stop.venue]
-		banner(round_label, venue if game.banner > game.FIGHT_CUE_FRAMES else "Kämpfen!")
+			if game.campaign.round == 1 and not game.campaign.has_next_location():
+				title = "TURNIERFINALE"
+		banner(title, venue if game.banner > game.FIGHT_CUE_FRAMES else "Kämpfen!")
 	elif match_state.reset_left > 0 and game.phase == "fight":
 		if count == 2:
 			center_text("NEUER ANSATZ", 320, 73, 16, GOLD, DISPLAY_FONT)
