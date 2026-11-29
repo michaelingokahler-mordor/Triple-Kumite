@@ -53,6 +53,8 @@ Hier liegen der Sandsack mit Gamepad-Anzeige, die geführte Manöverfolge, die B
 
 ## Godot-Projekt
 
+Für neue Arenen gelten die [Gestaltungsregeln für HD-Hintergründe](docs/hd-arenahintergruende.md).
+
 ```powershell
 godot --headless --path . --import
 godot --headless --path . --script res://tests/smoke.gd
