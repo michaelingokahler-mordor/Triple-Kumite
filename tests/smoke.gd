@@ -30,7 +30,10 @@ func run() -> void:
 		await test_title_screen()
 		await test_language()
 		await test_game()
+		await test_fight_announcements()
 		await test_computer_ball_practice()
+		# Let the audio mixer release playbacks started during the accelerated round changes.
+		await create_timer(0.35).timeout
 	for failure in failures:
 		printerr(failure)
 	print("%s smoke tests: %d failures" % [ProjectSettings.get_setting("application/config/name"), failures.size()])
@@ -357,6 +360,10 @@ func test_triad_pacing() -> void:
 			break
 	check(match_state.hits == 2 and match_state.reset_slots.size() == 3,
 		"A double kick can reposition all three involved fighters")
+	check(match_state.scored_hits.size() == 2
+		and match_state.scored_hits.all(func(hit): return hit.attacker == 0 and hit.technique == "double")
+		and match_state.scored_hits[0].target != match_state.scored_hits[1].target,
+		"Scoring reports the technique and distinct targets before knockdown changes their poses")
 	match_state.start(2, 2, false)
 	match_state.sudden_death = true
 	match_state.fighters[0].x = 300.0
@@ -649,6 +656,27 @@ func test_title_screen() -> void:
 			and is_equal_approx(AudioServer.get_bus_volume_linear(0), 1.0),
 			"Zero music volume leaves sound effects and voices at their normal level")
 		slider.value = 65
+	var announcements: Button = game.overlay_buttons[game.SettingsItem.ANNOUNCEMENTS]
+	check(game.announcement_level == game.AnnouncementLevel.ALL and announcements.text == "Fight announcements: All",
+		"Announcements default to All on a fresh profile")
+	pad.button_index = JOY_BUTTON_DPAD_DOWN
+	game._input(pad)
+	check(announcements.has_focus(), "The D-pad reaches announcements from the music slider")
+	pad.button_index = JOY_BUTTON_A
+	game._input(pad)
+	check(announcements.text == "Fight announcements: Off", "Activating All cycles announcements to Off")
+	var right := InputEventKey.new()
+	right.keycode = KEY_RIGHT
+	right.pressed = true
+	game._input(right)
+	check(announcements.text == "Fight announcements: Referee", "The right arrow selects referee calls")
+	pad.button_index = JOY_BUTTON_DPAD_RIGHT
+	game._input(pad)
+	check(announcements.text == "Fight announcements: Highlights", "D-pad right selects highlights")
+	pad.button_index = JOY_BUTTON_DPAD_LEFT
+	game._input(pad)
+	check(game.announcement_level == game.AnnouncementLevel.REFEREE and announcements.has_focus(),
+		"D-pad left returns to referee calls and keeps focus")
 	var controls_button: Button
 	for button in game.overlay_buttons:
 		if button.text == "Controls":
@@ -662,15 +690,15 @@ func test_title_screen() -> void:
 		game._input(pad)
 		check(game.phase == "settings" and get_focus_owner_text() == "Controls",
 			"Closing Controls returns to Settings with the same item focused")
-	game.overlay_buttons[0].pressed.emit()
+	game.overlay_buttons[game.SettingsItem.SOUND].pressed.emit()
 	check(AudioServer.is_bus_mute(0), "Sound settings mute the game's Master audio bus")
-	game.overlay_buttons[1].pressed.emit()
+	game.overlay_buttons[game.SettingsItem.DISPLAY].pressed.emit()
 	var settings := ConfigFile.new()
 	check(settings.load(profile) == OK and settings.get_value("audio", "muted", false),
 		"Sound settings persist after changing the display mode")
 	var saved_display: Variant = settings.get_value("display", "fullscreen", "")
 	check(saved_display is bool, "The display mode is saved")
-	game.overlay_buttons[2].pressed.emit()
+	game.overlay_buttons[game.SettingsItem.LANGUAGE].pressed.emit()
 	for button in game.overlay_buttons:
 		if button.text == "Deutsch":
 			button.pressed.emit()
@@ -679,6 +707,8 @@ func test_title_screen() -> void:
 		and TranslationServer.get_locale() == "de",
 		"Changing language returns to Settings in the selected language")
 	check(game.volume_slider.accessibility_name == "Musik", "The music slider has a German label")
+	check(game.overlay_buttons[game.SettingsItem.ANNOUNCEMENTS].text == "Kampfansagen: Schiedsrichter",
+		"The announcement level is translated after switching languages")
 	pad.button_index = JOY_BUTTON_B
 	game._input(pad)
 	check(game.phase == "title" and get_focus_owner_text() == "Einstellungen",
@@ -706,6 +736,7 @@ func test_title_screen() -> void:
 		"Restart restores both mute and language preferences")
 	check(music_bus >= 0 and is_equal_approx(AudioServer.get_bus_volume_linear(music_bus), 0.65),
 		"Restart restores the saved music volume independently of mute")
+	check(game.announcement_level == game.AnnouncementLevel.REFEREE, "Restart restores the announcement level")
 	game.queue_free()
 	await process_frame
 	AudioServer.set_bus_mute(0, false)
@@ -787,6 +818,7 @@ func get_focus_owner_text() -> String:
 func test_game() -> void:
 	var game = load("res://main.tscn").instantiate()
 	game.language_settings_path = OS.get_temp_dir().path_join("kumite-fresh-profile-%d.cfg" % OS.get_process_id())
+	game.title_settings_path = OS.get_temp_dir().path_join("kumite-route-audio-%d.cfg" % OS.get_process_id())
 	root.add_child(game)
 	TranslationServer.set_locale("de")
 	game.show_menu()
@@ -837,7 +869,8 @@ func test_game() -> void:
 		game._physics_process(1.0 / 60.0)
 	check(game.banner == game.FIGHT_CUE_FRAMES + 1 and game.tournament.frames_left == game.Tournament.ROUND_FRAMES,
 		"The venue remains on screen and the clock stays frozen while the announcer speaks")
-	await create_timer(game.announcer.stream.get_length() + 0.4).timeout
+	if game.announcer.stream:
+		await create_timer(game.announcer.stream.get_length() + 0.4).timeout
 	check(not game.announcer.playing, "The country call ends on its own")
 	for tick in game.FIGHT_CUE_FRAMES + 1:
 		game._physics_process(1.0 / 60.0)
@@ -966,6 +999,95 @@ func test_game() -> void:
 	game.queue_free()
 	# The route test fast-forwards rounds, so several stopped calls can still await an audio mix.
 	await create_timer(0.5).timeout
+
+func test_fight_announcements() -> void:
+	var game = load("res://main.tscn").instantiate()
+	var profile := OS.get_temp_dir().path_join("kumite-calls-%d.cfg" % OS.get_process_id())
+	game.title_settings_path = profile
+	game.language_settings_path = profile + ".language"
+	root.add_child(game)
+	game.set_physics_process(false)
+	game.show_tournament_setup()
+	game.start_campaign()
+	var voice = game.announcer
+	var prefixes := ["japan", "morocco", "brazil", "thailand", "south-korea", "france", "indonesia", "china"]
+	for i in prefixes.size():
+		game.campaign.location = i
+		game.start_campaign_round()
+		check(voice.playing and voice.stream.resource_path.ends_with("/%s.wav" % prefixes[i]),
+			"Country on arrival: " + prefixes[i])
+		voice.stop()
+		game.banner = game.FIGHT_CUE_FRAMES + 1
+		game._physics_process(1.0 / 60.0)
+		check(voice.playing and voice.stream.resource_path.ends_with("/start-%s.wav" % prefixes[i])
+			and game.banner == game.FIGHT_CUE_FRAMES, "Start matches the visible cue in " + prefixes[i])
+
+	var hit = game.Tournament.ScoredHit
+	var punch = hit.new(0, 1, "turn_punch")
+	var flying = hit.new(1, 0, "flying")
+	var second = hit.new(1, 2, "flying")
+	check(voice.hit_cue([punch], false) == "" and voice.hit_cue([punch], true) == "punch",
+		"Only full commentary names an ordinary hit")
+	check(voice.hit_cue([punch, flying], true) == "flying-kick"
+		and voice.hit_cue([punch, flying, second], false) == "double-hit",
+		"Flying kicks outrank ordinary hits and a real double hit outranks both")
+	for move in game.Fighter.ATTACKS:
+		var cue: String = voice.hit_cue([hit.new(0, 1, move)], true)
+		check(not cue.is_empty() and ResourceLoader.exists("res://assets/announcer/calls/%s.wav" % cue),
+			"Full commentary covers " + move)
+	voice.stop()
+	voice.comment_hit([punch], true)
+	check(voice.playing and voice.stream.resource_path.ends_with("/punch.wav"), "A scored punch is spoken")
+	voice.stop()
+	voice.comment_hit([flying], true)
+	check(not voice.playing, "A second hit inside two seconds is dropped")
+
+	game.campaign.roster.assign([2, 0, 1])
+	for i in 3:
+		game.tournament.winners.assign([i])
+		game.show_result("round_end")
+		var color: String = ["blue", "white", "red"][i]
+		check(voice.stream.resource_path.ends_with("/%s-wins.wav" % color),
+			"Result uses the original roster color: " + color)
+	game.tournament.winners.assign([0, 1])
+	game.show_result("round_end")
+	check(voice.stream.resource_path.ends_with("/draw.wav"), "Tied fighters receive Draw")
+
+	game.campaign.finished = true
+	game.campaign.winner = 0
+	game.campaign.qualified = true
+	game.campaign.location = 0
+	game.show_result("round_end")
+	check(voice.stream.resource_path.ends_with("/white-wins.wav") and voice.ending == "",
+		"The displayed venue winner takes precedence, with no tournament ending on qualification")
+	game.campaign.qualified = false
+	game.campaign.location = 7
+	game.show_result("round_end")
+	check(voice.ending == "tournament-won", "Winning China schedules Tournament won")
+	game.campaign.winner = 1
+	game.show_result("round_end")
+	check(voice.stream.resource_path.ends_with("/red-wins.wav") and voice.ending == "game-over",
+		"A CPU tournament winner gets its own color followed by Game over")
+	voice.advance_result(2.0)
+	check(voice.ending == "game-over", "Winner audio finishes before the pause begins")
+	voice.stop()
+	voice.advance_result(0.49)
+	check(not voice.playing, "Terminal cue waits half a second")
+	voice.advance_result(0.01)
+	check(voice.playing and voice.stream.resource_path.ends_with("/game-over.wav"), "Game over follows once")
+	game.show_result("round_end")
+	game.show_menu()
+	check(not voice.playing and voice.ending == "", "Leaving the result cancels pending speech")
+	game.announcement_level = game.AnnouncementLevel.OFF
+	game.start_campaign()
+	game.banner = game.FIGHT_CUE_FRAMES + 1
+	game._physics_process(1.0 / 60.0)
+	check(not voice.playing and game.music.playing, "Off silences the country and start, while the music plays")
+	game.tournament.winners.assign([0])
+	game.show_result("round_end")
+	check(not voice.playing, "Off also silences results")
+	game.queue_free()
+	await process_frame
 
 func close_campaign_round(game, winner: int) -> void:
 	if winner >= 0:

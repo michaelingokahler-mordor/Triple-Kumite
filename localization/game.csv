@@ -174,10 +174,14 @@ SURVIVAL_PLATES,Teller,Plates
 SURVIVAL_PLATES_CONTROLS,Hoch: ↑ + A/RB  ·  Mitte: Vorne + B/RT  ·  Tief: ↓ + B/RT,High: ↑ + A/RB  ·  Mid: Forward + B/RT  ·  Low: ↓ + B/RT
 SURVIVAL_PLATES_HINT,Zerschlage die Teller auf drei Höhen.,Smash plates at three different heights.
 SURVIVAL_TIME,ZEIT  %s,TIME  %s
+SETTINGS_ALL,Alle,All
+SETTINGS_ANNOUNCEMENTS,Kampfansagen: %s,Fight announcements: %s
 SETTINGS_DISPLAY,Anzeige: %s,Display: %s
 SETTINGS_FULLSCREEN,Vollbild,Fullscreen
+SETTINGS_HIGHLIGHTS,Höhepunkte,Highlights
 SETTINGS_OFF,Aus,Off
 SETTINGS_ON,Ein,On
+SETTINGS_REFEREE,Schiedsrichter,Referee
 SETTINGS_SOUND,Sound: %s,Sound: %s
 SETTINGS_VOLUME,Musik,Music
 SETTINGS_VOLUME_VALUE,%d %%,%d%%

@@ -92,13 +92,14 @@ func draw_title_screen() -> void:
 		"title":
 			text(tr("MENU_NAVIGATION"), 35, 325, 8, PAPER)
 		"settings", "credits":
-			panel(Rect2(22, 177, 272, 175 if game.phase == "settings" else 165))
-			draw_rect(Rect2(22, 177, 272, 2), Color("d07c54"))
+			var top := 152 if game.phase == "settings" else 177
+			panel(Rect2(22, top, 272, 200 if game.phase == "settings" else 165))
+			draw_rect(Rect2(22, top, 272, 2), Color("d07c54"))
 			var heading := "TITLE_SETTINGS" if game.phase == "settings" else "TITLE_CREDITS"
-			text(tr(heading), 36, 201, 22, PAPER, DISPLAY_FONT)
+			text(tr(heading), 36, top + 24, 22, PAPER, DISPLAY_FONT)
 			if game.phase == "settings":
-				text(tr("SETTINGS_VOLUME"), 36, 243, 10, PAPER)
-				right_text(tr("SETTINGS_VOLUME_VALUE") % game.music_volume, 279, 243, 10, PAPER)
+				text(tr("SETTINGS_VOLUME"), 36, 218, 10, PAPER)
+				right_text(tr("SETTINGS_VOLUME_VALUE") % game.music_volume, 279, 218, 10, PAPER)
 			else:
 				var credit_keys := ["CREDITS_STUDIO", "CREDITS_TITLE_ART", "CREDITS_KARATE_SPRITES", "CREDITS_ENGINE_AND_FONTS"]
 				for row in credit_keys.size():
@@ -517,12 +518,12 @@ func draw_overlay() -> void:
 			title = tr("RESULT_QUALIFIED") if game.campaign.qualified else tr("RESULT_TOURNAMENT_OVER")
 			var country := Campaign.country_name(Campaign.LOCATIONS[game.campaign.location].country)
 			detail = tr("RESULT_LOCATION_WINNER") % [fighter_name(game.campaign.winner), country]
-			if not game.campaign.has_next_location() and game.tournament_seats[game.campaign.winner] != -2:
+			if game.won_tournament():
 				title = tr("RESULT_TOURNAMENT_WON")
 		elif state.winners.size() > 1:
 			title = tr("RESULT_DRAW")
 		else:
-			var slot: int = game.campaign.roster[state.winners[0]] if game.campaign.active else state.winners[0]
+			var slot: int = game.result_winner_slot()
 			title = tr("RESULT_FIGHTER_WINS") % fighter_name(slot)
 		if game.campaign.active:
 			score_line = tr("RESULT_WIN_COUNTS") % [game.campaign.wins[0], game.campaign.wins[1], game.campaign.wins[2]]

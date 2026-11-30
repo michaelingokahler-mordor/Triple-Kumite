@@ -31,7 +31,20 @@ var elimination_enabled := true
 var sudden_death := false
 var eliminated := -1
 var round_number := 1
-var hits := 0
+class ScoredHit:
+	var attacker: int
+	var target: int
+	var technique: String
+
+	func _init(from_slot: int, to_slot: int, move: String) -> void:
+		attacker = from_slot
+		target = to_slot
+		technique = move
+
+var scored_hits: Array[ScoredHit] = []
+var hits: int:
+	get:
+		return scored_hits.size()
 var time_bonus := 0
 var computers: Array[ComputerState] = []
 var reset_left := 0
@@ -52,6 +65,7 @@ func start(slots: int, people: int, eliminate_each_round: bool = true) -> void:
 	reset_round()
 
 func reset_round() -> void:
+	scored_hits.clear()
 	var positions := [243.0, 397.0] if fighters.size() == 2 else [201.0, 320.0, 439.0]
 	computers.clear()
 	for i in fighters.size():
@@ -70,9 +84,9 @@ func reset_round() -> void:
 	time_bonus = 0
 
 func tick(commands: Array) -> void:
+	scored_hits.clear()
 	if finished:
 		return
-	hits = 0
 	var resetting := reset_left > 0
 	if resetting:
 		step_reposition()
@@ -124,7 +138,7 @@ func tick(commands: Array) -> void:
 			involved.append(strike.x)
 		if strike.y not in involved:
 			involved.append(strike.y)
-		hits += 1
+		scored_hits.append(ScoredHit.new(strike.x, strike.y, attacker.action))
 	for strike in strikes:
 		if strike.y in hit_targets:
 			fighters[strike.y].knock_down(fighters[strike.x].x)

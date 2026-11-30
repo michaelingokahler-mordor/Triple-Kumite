@@ -17,9 +17,11 @@ const TITLE_SETTINGS_PATH := "user://settings.cfg"
 const DEFAULT_MUSIC_VOLUME := 50
 const MUSIC_BUS := &"Music"
 const VOICE_BUS := &"Voice"
+const ANNOUNCEMENT_LEVEL_KEYS := ["SETTINGS_OFF", "SETTINGS_REFEREE", "SETTINGS_HIGHLIGHTS", "SETTINGS_ALL"]
 
 enum TitleItem { PLAY, SETTINGS, CREDITS }
-enum SettingsItem { SOUND, DISPLAY, LANGUAGE, CONTROLS, BACK }
+enum SettingsItem { SOUND, ANNOUNCEMENTS, DISPLAY, LANGUAGE, CONTROLS, BACK }
+enum AnnouncementLevel { OFF, REFEREE, HIGHLIGHTS, ALL }
 enum MenuItem { FIGHTERS, TOURNAMENT, TRAINING, TESTS, QUIT }
 
 var tournament := Tournament.new()
@@ -55,11 +57,12 @@ var result_delay := 0
 var hit_sound: AudioStreamPlayer
 var tick_sound: AudioStreamPlayer
 var music := AudioStreamPlayer.new()
-var announcer := AudioStreamPlayer.new()
+var announcer := preload("res://scripts/fight_announcer.gd").new()
 var language_settings_path := LANGUAGE_SETTINGS_PATH
 var title_settings := ConfigFile.new()
 var title_settings_path := TITLE_SETTINGS_PATH
 var music_volume := DEFAULT_MUSIC_VOLUME
+var announcement_level: int = AnnouncementLevel.ALL
 var volume_slider: HSlider
 var settings_focus: Array[Control] = []
 
@@ -74,6 +77,7 @@ func _ready() -> void:
 	interface.size = Vector2(640, 360)
 	add_child(interface)
 	hit_sound = make_sound(false)
+	hit_sound.max_polyphony = 3
 	tick_sound = make_sound(true)
 	music.name = "Music"
 	music.bus = MUSIC_BUS
@@ -105,10 +109,10 @@ func show_settings(focus_index: int = SettingsItem.SOUND) -> void:
 	open_submenu("settings")
 	var sound := tr("SETTINGS_OFF") if AudioServer.is_bus_mute(0) else tr("SETTINGS_ON")
 	var display := tr("SETTINGS_FULLSCREEN") if is_fullscreen() else tr("SETTINGS_WINDOWED")
-	submenu_button(tr("SETTINGS_SOUND") % sound, 204, toggle_sound)
+	submenu_button(tr("SETTINGS_SOUND") % sound, 179, toggle_sound)
 	volume_slider = HSlider.new()
 	volume_slider.name = "MusicVolume"
-	volume_slider.position = Vector2(130, 228)
+	volume_slider.position = Vector2(130, 203)
 	volume_slider.size = Vector2(109, 22)
 	volume_slider.max_value = 100.0
 	volume_slider.step = 1.0
@@ -116,6 +120,7 @@ func show_settings(focus_index: int = SettingsItem.SOUND) -> void:
 	volume_slider.accessibility_name = tr("SETTINGS_VOLUME")
 	volume_slider.value_changed.connect(set_music_volume)
 	interface.add_child(volume_slider)
+	submenu_button(announcement_setting_text(), 225, change_announcement_level.bind(1))
 	submenu_button(tr("SETTINGS_DISPLAY") % display, 250, toggle_fullscreen)
 	submenu_button(tr("MENU_LANGUAGE"), 275, show_language_menu)
 	submenu_button(tr("MENU_CONTROLS"), 300, show_help)
@@ -134,6 +139,9 @@ func show_credits() -> void:
 
 func load_title_settings() -> void:
 	title_settings.load(title_settings_path)
+	var saved_level: Variant = title_settings.get_value("audio", "announcement_level", AnnouncementLevel.ALL)
+	if saved_level is int and saved_level >= AnnouncementLevel.OFF and saved_level <= AnnouncementLevel.ALL:
+		announcement_level = saved_level
 	var saved_volume: Variant = title_settings.get_value("audio", "volume", DEFAULT_MUSIC_VOLUME)
 	if saved_volume is int:
 		music_volume = clampi(saved_volume, 0, 100)
@@ -148,6 +156,14 @@ func set_music_volume(value: float) -> void:
 	music_volume = roundi(value)
 	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(MUSIC_BUS), music_volume / 100.0)
 	save_title_setting("audio", "volume", music_volume)
+
+func announcement_setting_text() -> String:
+	return tr("SETTINGS_ANNOUNCEMENTS") % tr(ANNOUNCEMENT_LEVEL_KEYS[announcement_level])
+
+func change_announcement_level(offset: int) -> void:
+	announcement_level = posmod(announcement_level + offset, ANNOUNCEMENT_LEVEL_KEYS.size())
+	overlay_buttons[SettingsItem.ANNOUNCEMENTS].text = announcement_setting_text()
+	save_title_setting("audio", "announcement_level", announcement_level)
 
 func play_music(track: AudioStreamMP3) -> void:
 	if music.stream == track and music.playing:
@@ -182,7 +198,7 @@ func save_title_setting(section: String, key: String, value: Variant) -> void:
 		push_warning("Could not save game settings: %s" % error_string(result))
 
 func show_menu() -> void:
-	announcer.stop()
+	announcer.clear_calls()
 	campaign.active = false
 	play_music(Campaign.CHINA_MUSIC)
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
@@ -269,6 +285,7 @@ func close_language_menu() -> void:
 	show_settings(SettingsItem.LANGUAGE)
 
 func open_submenu(name: String) -> void:
+	announcer.clear_calls()
 	play_music(Campaign.CHINA_MUSIC)
 	var uses_title_art := name in ArenaView.TITLE_ART_PHASES
 	if uses_title_art or phase in ArenaView.TITLE_ART_PHASES:
@@ -388,7 +405,7 @@ func start_campaign_round() -> void:
 		if tournament.humans[i]:
 			tournament.fighters[i].extra_windup = 0
 	start_fight()
-	if campaign.round == 1:
+	if campaign.round == 1 and announcement_level >= AnnouncementLevel.REFEREE:
 		announcer.stream = Campaign.COUNTRY_CALLS.get(Campaign.LOCATIONS[campaign.location].country)
 		if announcer.stream:
 			announcer.play()
@@ -404,7 +421,7 @@ func start_training_duel() -> void:
 	start_fight()
 
 func start_fight() -> void:
-	announcer.stop()
+	announcer.clear_calls()
 	play_arena_music()
 	phase = "fight"
 	clear_player_actions()
@@ -515,12 +532,17 @@ func on_focus_lost() -> void:
 	if phase in ["fight", "bonus", "training", "survival"]:
 		show_pause()
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if phase == "round_end":
+		announcer.advance_result(delta)
 	if phase == "fight":
 		if banner > 0 and tournament.frames_left == Tournament.ROUND_FRAMES:
 			clear_player_actions()
 			if banner == FIGHT_CUE_FRAMES + 1 and announcer.playing:
 				return
+			if banner == FIGHT_CUE_FRAMES + 1 and announcement_level >= AnnouncementLevel.REFEREE:
+				var arena: Dictionary = Campaign.LOCATIONS[campaign.location if campaign.active else 0]
+				announcer.say_start(Campaign.COUNTRY_CALLS[arena.country])
 		banner = maxi(0, banner - 1)
 		if banner > 0 and tournament.frames_left == Tournament.ROUND_FRAMES:
 			return
@@ -531,7 +553,7 @@ func _physics_process(_delta: float) -> void:
 			else:
 				commands.append(fighter_input(i))
 		tournament.tick(commands)
-		if tournament.hits > 0:
+		for hit in tournament.scored_hits:
 			hit_sound.play()
 		if tournament.finished:
 			if campaign.active:
@@ -540,6 +562,8 @@ func _physics_process(_delta: float) -> void:
 					human_seats.append(device != LocalInput.CPU)
 				campaign.record_round(tournament.winners, human_seats)
 			show_result("round_end")
+		elif tournament.hits > 0 and announcement_level >= AnnouncementLevel.HIGHLIGHTS:
+			announcer.comment_hit(tournament.scored_hits, announcement_level == AnnouncementLevel.ALL)
 	elif phase == "bonus":
 		banner = maxi(0, banner - 1)
 		var previous_score := bonus.score
@@ -595,8 +619,25 @@ func clear_player_actions() -> void:
 	for fighter in tournament.fighters:
 		fighter.clear_buffer()
 
+func result_winner_slot() -> int:
+	if campaign.active and campaign.finished:
+		return campaign.winner
+	if tournament.winners.size() != 1:
+		return -1
+	var index: int = tournament.winners[0]
+	return campaign.roster[index] if campaign.active else index
+
+func won_tournament() -> bool:
+	return campaign.active and campaign.finished and not campaign.has_next_location() \
+		and tournament_seats[campaign.winner] != LocalInput.CPU
+
 func show_result(state: String) -> void:
 	phase = state
+	if state == "round_end" and announcement_level >= AnnouncementLevel.REFEREE:
+		var ending := ""
+		if campaign.active and campaign.finished and not campaign.qualified:
+			ending = "tournament-won" if won_tournament() else "game-over"
+		announcer.say_result(result_winner_slot(), ending)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	clear_buttons()
 	var label := tr("NAV_CONTINUE")
@@ -891,6 +932,9 @@ func move_horizontal(offset: int) -> void:
 	var focused := get_viewport().gui_get_focus_owner()
 	if volume_slider != null and focused == volume_slider:
 		volume_slider.value += offset * 5
+		return
+	if phase == "settings" and focused == overlay_buttons[SettingsItem.ANNOUNCEMENTS]:
+		change_announcement_level(offset)
 		return
 	if phase == "fighter_menu" and focused in style_buttons:
 		change_style(style_buttons.find(focused), offset)
