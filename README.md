@@ -1,8 +1,8 @@
 # International Kumite
 
-Spielbarer Windows-Prototyp mit Godot 4.5.1. Starte `build/International-Kumite-0.8.1.exe`. F11 wechselt zwischen Vollbild und Fenster.
+Spielbarer Windows-Prototyp mit Godot 4.5.1. Starte `build/International-Kumite-0.8.2.exe`. F11 wechselt zwischen Vollbild und Fenster.
 
-Über **Spielen** öffnest du das Hauptmenü. Unter **Einstellungen** kannst du Lautstärke, Sound, Fenstermodus und Sprache ändern. Beim ersten Start ist Englisch voreingestellt. Im Hauptmenü wechselst du über **Sprache / Language** zwischen Englisch und Deutsch. Das Spiel übernimmt und speichert die Auswahl sofort.
+Über **Spielen** öffnest du das Modusmenü mit Kämpferwahl, Turnier, Training und Testen. Unter **Einstellungen** auf dem Titelbildschirm kannst du Lautstärke, Sound, Fenstermodus und Sprache ändern oder die Übersicht **Steuerung** öffnen. Beim ersten Start ist Englisch voreingestellt. Das Spiel speichert die gewählte Sprache sofort.
 
 ## Turnier
 

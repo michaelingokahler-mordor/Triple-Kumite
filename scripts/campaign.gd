@@ -1,19 +1,28 @@
 extends RefCounted
 
+const CHINA_MUSIC = preload("res://assets/music/china.mp3")
 const LOCATIONS := [
-	{"country": "Japan", "venue": "VENUE_COASTAL_DOJO", "background": preload("res://assets/arena.png")},
-	{"country": "Marokko", "venue": "VENUE_KASBAH", "background": preload("res://assets/arena-morocco.png")},
+	{"country": "Japan", "venue": "VENUE_COASTAL_DOJO", "background": preload("res://assets/arena.png"),
+		"music": preload("res://assets/music/japan.mp3")},
+	{"country": "Marokko", "venue": "VENUE_KASBAH", "background": preload("res://assets/arena-morocco.png"),
+		"music": preload("res://assets/music/morocco.mp3")},
 	{"country": "Brasilien", "venue": "VENUE_RIO", "background": preload("res://assets/arena-rio.png"),
+		"music": preload("res://assets/music/brazil.mp3"),
 		"shader": preload("res://assets/rio_surf.gdshader")},
 	{"country": "Thailand", "venue": "VENUE_BANGKOK", "background": preload("res://assets/arena-bangkok.png"),
+		"music": preload("res://assets/music/thailand.mp3"),
 		"shader": preload("res://assets/bangkok_reflection.gdshader")},
 	{"country": "Südkorea", "venue": "VENUE_SEOUL", "background": preload("res://assets/arena-seoul.png"),
+		"music": preload("res://assets/music/south-korea.mp3"),
 		"scenery": preload("res://assets/seoul_banners.tscn")},
 	{"country": "Frankreich", "venue": "VENUE_PARIS", "background": preload("res://assets/arena-paris.png"),
+		"music": preload("res://assets/music/france.mp3"),
 		"material": preload("res://assets/paris_reflections.tres")},
 	{"country": "Indonesien", "venue": "VENUE_BOROBUDUR", "background": preload("res://assets/arena-borobudur.png"),
+		"music": preload("res://assets/music/indonesia.mp3"),
 		"material": preload("res://assets/borobudur_mist.tres")},
-	{"country": "China", "venue": "VENUE_GREAT_WALL", "background": preload("res://assets/arena-jinshanling.png")},
+	{"country": "China", "venue": "VENUE_GREAT_WALL", "background": preload("res://assets/arena-jinshanling.png"),
+		"music": CHINA_MUSIC},
 ]
 const ROUNDS_PER_LOCATION := 3
 const COUNTRY_NAMES := {

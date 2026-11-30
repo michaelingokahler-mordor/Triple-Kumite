@@ -604,6 +604,12 @@ func test_title_screen() -> void:
 	game.title_settings_path = profile
 	root.add_child(game)
 	check(game.phase == "title", "The title screen opens when the game starts")
+	var music_bus := AudioServer.get_bus_index(&"Music")
+	var music := game.get_node_or_null("Music") as AudioStreamPlayer
+	check(music != null and music.playing and music.bus == &"Music"
+		and music.stream is AudioStreamMP3 and music.stream.loop
+		and music.stream.resource_path.ends_with("/china.mp3"),
+		"The title plays the looping China track on the Music bus")
 	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS,
 		"The title artwork renders at the display resolution")
 	if game.phase != "title":
@@ -620,24 +626,42 @@ func test_title_screen() -> void:
 	game._input(pad)
 	check(game.phase == "settings", "Gamepad opens Settings from the title")
 	var sliders: Array[Node] = game.interface.find_children("*", "HSlider", true, false)
-	check(sliders.size() == 1, "Settings exposes a volume slider")
+	check(sliders.size() == 1, "Settings exposes a music volume slider")
 	if sliders.size() == 1:
 		var slider := sliders[0] as HSlider
+		check(slider.value == 50 and slider.accessibility_name == "Music",
+			"Music defaults to 50% and has an English label")
 		pad.button_index = JOY_BUTTON_DPAD_DOWN
 		game._input(pad)
 		check(slider.has_focus(), "D-pad navigation reaches the volume slider")
 		pad.button_index = JOY_BUTTON_DPAD_LEFT
 		game._input(pad)
-		check(slider.value == 95 and is_equal_approx(AudioServer.get_bus_volume_linear(0), 0.95),
-			"The D-pad adjusts the slider and the master audio level")
+		check(slider.value == 45 and music_bus >= 0
+			and is_equal_approx(AudioServer.get_bus_volume_linear(music_bus), 0.45),
+			"The D-pad adjusts music volume")
 		var key := InputEventKey.new()
 		key.keycode = KEY_RIGHT
 		key.pressed = true
 		game._input(key)
-		check(slider.value == 100, "Keyboard arrows also adjust the volume")
+		check(slider.value == 50, "Keyboard arrows also adjust the music volume")
 		slider.value = 0
-		check(AudioServer.get_bus_volume_linear(0) == 0.0, "Zero volume silences the master bus")
+		check(music_bus >= 0 and AudioServer.get_bus_volume_linear(music_bus) == 0.0
+			and is_equal_approx(AudioServer.get_bus_volume_linear(0), 1.0),
+			"Zero music volume leaves sound effects and voices at their normal level")
 		slider.value = 65
+	var controls_button: Button
+	for button in game.overlay_buttons:
+		if button.text == "Controls":
+			controls_button = button
+			break
+	check(controls_button != null, "The title settings offer the controls reference")
+	if controls_button:
+		controls_button.pressed.emit()
+		check(game.phase == "help", "Controls opens the existing reference screen")
+		pad.button_index = JOY_BUTTON_B
+		game._input(pad)
+		check(game.phase == "settings" and get_focus_owner_text() == "Controls",
+			"Closing Controls returns to Settings with the same item focused")
 	game.overlay_buttons[0].pressed.emit()
 	check(AudioServer.is_bus_mute(0), "Sound settings mute the game's Master audio bus")
 	game.overlay_buttons[1].pressed.emit()
@@ -651,9 +675,10 @@ func test_title_screen() -> void:
 		if button.text == "Deutsch":
 			button.pressed.emit()
 			break
-	check(game.phase == "settings" and game.overlay_buttons[2].has_focus()
+	check(game.phase == "settings" and game.overlay_buttons[game.SettingsItem.LANGUAGE].has_focus()
 		and TranslationServer.get_locale() == "de",
 		"Changing language returns to Settings in the selected language")
+	check(game.volume_slider.accessibility_name == "Musik", "The music slider has a German label")
 	pad.button_index = JOY_BUTTON_B
 	game._input(pad)
 	check(game.phase == "title" and get_focus_owner_text() == "Einstellungen",
@@ -662,7 +687,12 @@ func test_title_screen() -> void:
 	check(game.phase == "credits" and get_focus_owner_text() == "Zurück", "Credits are reachable from the title")
 	game.overlay_buttons[0].pressed.emit()
 	game.overlay_buttons[0].pressed.emit()
-	check(game.phase == "menu" and game.menu_buttons.size() == 7, "Play opens the existing game menu")
+	check(game.phase == "menu", "Play opens the existing game menu")
+	var labels: Array[String] = []
+	for button in game.menu_buttons:
+		labels.append(button.text)
+	check(labels == ["Kämpferwahl", "Turnier  /  1 gegen 1 gegen 1", "Training", "Testen", "Beenden"],
+		"The mode menu starts with fighter selection and keeps only game modes and Quit")
 	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT,
 		"Play restores the pixel-art viewport for the game menu")
 	game.queue_free()
@@ -674,12 +704,13 @@ func test_title_screen() -> void:
 	root.add_child(game)
 	check(AudioServer.is_bus_mute(0) and TranslationServer.get_locale() == "de",
 		"Restart restores both mute and language preferences")
-	check(is_equal_approx(AudioServer.get_bus_volume_linear(0), 0.65),
-		"Restart restores the saved volume independently of mute")
+	check(music_bus >= 0 and is_equal_approx(AudioServer.get_bus_volume_linear(music_bus), 0.65),
+		"Restart restores the saved music volume independently of mute")
 	game.queue_free()
 	await process_frame
 	AudioServer.set_bus_mute(0, false)
-	AudioServer.set_bus_volume_linear(0, 1.0)
+	if music_bus >= 0:
+		AudioServer.set_bus_volume_linear(music_bus, 0.5)
 	DirAccess.remove_absolute(profile)
 	DirAccess.remove_absolute(profile + ".language")
 
@@ -690,8 +721,8 @@ func test_language() -> void:
 	game.language_settings_path = path
 	root.add_child(game)
 	check(TranslationServer.get_locale() == "en", "A fresh profile starts in English")
-	game.activate_focus()
-	game.menu_buttons[game.MenuItem.LANGUAGE].pressed.emit()
+	game.overlay_buttons[game.TitleItem.SETTINGS].pressed.emit()
+	game.overlay_buttons[game.SettingsItem.LANGUAGE].pressed.emit()
 	check(get_focus_owner_text() == "English", "The language menu focuses the active language")
 	var pad := InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_DPAD_DOWN
@@ -704,16 +735,20 @@ func test_language() -> void:
 	if get_focus_owner_text() == "Deutsch":
 		pad.button_index = JOY_BUTTON_A
 		game._input(pad)
-		check(game.phase == "menu" and game.menu_buttons[game.MenuItem.TOURNAMENT].text == "Turnier  /  1 gegen 1 gegen 1",
-			"Selecting German with a gamepad immediately translates the main menu")
+		check(game.phase == "settings" and TranslationServer.get_locale() == "de",
+			"Selecting German with a gamepad immediately translates the settings")
+		game.overlay_buttons[game.SettingsItem.BACK].pressed.emit()
+		game.overlay_buttons[game.TitleItem.PLAY].pressed.emit()
+		check(game.menu_buttons[game.MenuItem.TOURNAMENT].text == "Turnier  /  1 gegen 1 gegen 1",
+			"Play opens the mode menu in the selected German language")
 	game.queue_free()
 	await process_frame
 	game = load("res://main.tscn").instantiate()
 	game.language_settings_path = path
 	root.add_child(game)
 	check(TranslationServer.get_locale() == "de", "A saved German choice overrides the English default on restart")
-	game.activate_focus()
-	game.menu_buttons[game.MenuItem.LANGUAGE].pressed.emit()
+	game.overlay_buttons[game.TitleItem.SETTINGS].pressed.emit()
+	game.overlay_buttons[game.SettingsItem.LANGUAGE].pressed.emit()
 	var english: Button = null
 	for button in game.overlay_buttons:
 		if button.text == "English":
@@ -721,8 +756,13 @@ func test_language() -> void:
 	check(english != null, "The language menu offers English by its own name")
 	if english != null:
 		english.pressed.emit()
-		check(game.phase == "menu" and game.menu_buttons[game.MenuItem.TOURNAMENT].text == "Tournament  /  1 vs 1 vs 1",
+		check(game.phase == "settings" and TranslationServer.get_locale() == "en",
 			"The player can switch back to English")
+		game.overlay_buttons[game.SettingsItem.BACK].pressed.emit()
+		game.overlay_buttons[game.TitleItem.PLAY].pressed.emit()
+		check(get_focus_owner_text() == "Select Fighter"
+			and game.menu_buttons[game.MenuItem.TOURNAMENT].text == "Tournament  /  1 vs 1 vs 1",
+			"Select Fighter is the first focused entry in the English mode menu")
 		game.show_training_menu()
 		check(game.overlay_buttons[0].text.begins_with("1  Barrels"), "English applies to training disciplines")
 		game.show_fighter_selection(false)
@@ -751,17 +791,17 @@ func test_game() -> void:
 	TranslationServer.set_locale("de")
 	game.show_menu()
 	game.set_physics_process(false)
-	check(game.menu_buttons.size() == 7, "Main menu includes fighter selection and language settings")
-	if game.menu_buttons.size() != 7:
+	check(game.menu_buttons.size() == 5, "The mode menu offers the four game modes and Quit")
+	if game.menu_buttons.size() != 5:
 		game.queue_free()
 		await process_frame
 		return
-	var buttons := [game.MenuItem.TOURNAMENT, game.MenuItem.TRAINING, game.MenuItem.TESTS]
-	var phases := ["tournament_menu", "training_menu", "test_menu"]
+	var buttons := [game.MenuItem.FIGHTERS, game.MenuItem.TOURNAMENT, game.MenuItem.TRAINING, game.MenuItem.TESTS]
+	var phases := ["fighter_menu", "tournament_menu", "training_menu", "test_menu"]
 	for i in buttons.size():
 		game.show_menu()
 		game.menu_buttons[buttons[i]].pressed.emit()
-		check(game.phase == phases[i], "The three main modes are reachable")
+		check(game.phase == phases[i], "The four main modes are reachable")
 	var devices: Array[int] = [7, 9, 12]
 	check(game.seat_devices(devices, Vector2i(1, 2)) == [-1, 7, 9], "One keyboard and two pads occupy distinct slots")
 	check(game.seat_devices(devices, Vector2i(0, 3)) == [7, 9, 12], "Three pads can play without a keyboard")
@@ -782,6 +822,10 @@ func test_game() -> void:
 		"Player choice and local opponents in Japan")
 	check(game.announcer.playing and game.announcer.stream.resource_path.ends_with("/japan.wav"),
 		"The opening venue plays the Japan announcement")
+	var music := game.get_node_or_null("Music") as AudioStreamPlayer
+	check(music != null and music.playing and music.stream.resource_path.ends_with("/japan.mp3")
+		and game.announcer.bus == &"Voice" and AudioServer.get_bus_index(&"Voice") >= 0,
+		"Japan plays its arena music alongside the country announcement")
 	game.show_pause()
 	check(game.announcer.stream_paused, "Pausing also pauses the country call")
 	game.resume_play()
@@ -818,6 +862,8 @@ func test_game() -> void:
 		"Morocco starts a fresh set of three rounds")
 	check(game.announcer.playing and game.announcer.stream.resource_path.ends_with("/morocco.wav"),
 		"The new venue plays the Morocco announcement")
+	check(music != null and music.playing and music.stream.resource_path.ends_with("/morocco.mp3"),
+		"The soundtrack changes with the venue")
 	check(game.fight_style(0) == "China" and game.fight_style(1) == "Marokko" and game.fight_style(2) == "Marokko",
 		"Two local kickboxers challenge the returning Wushu player")
 	for i in 3:
@@ -841,6 +887,10 @@ func test_game() -> void:
 			"Returning player retains Wushu and both opponents use the venue style in " + country)
 		check(game.announcer.playing and game.announcer.stream == game.Campaign.COUNTRY_CALLS.get(country),
 			"%s plays its country call on arrival" % stop[1])
+		var arena_file: String = ["brazil", "thailand", "south-korea", "france", "indonesia", "china"][stop[0] - 2]
+		check(music != null and music.playing and music.stream is AudioStreamMP3 and music.stream.loop
+			and music.stream.resource_path.ends_with("/%s.mp3" % arena_file),
+			"%s plays its own looping soundtrack" % stop[1])
 		for i in 3:
 			close_campaign_round(game, 0 if i < 2 else 2)
 			if i < 2:

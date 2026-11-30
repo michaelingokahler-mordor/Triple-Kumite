@@ -14,9 +14,13 @@ const FIGHT_CUE_FRAMES := 25
 const DEFAULT_LOCALE := "en"
 const LANGUAGE_SETTINGS_PATH := "user://language.cfg"
 const TITLE_SETTINGS_PATH := "user://settings.cfg"
+const DEFAULT_MUSIC_VOLUME := 50
+const MUSIC_BUS := &"Music"
+const VOICE_BUS := &"Voice"
 
 enum TitleItem { PLAY, SETTINGS, CREDITS }
-enum MenuItem { TOURNAMENT, TRAINING, TESTS, FIGHTERS, LANGUAGE, HELP, QUIT }
+enum SettingsItem { SOUND, DISPLAY, LANGUAGE, CONTROLS, BACK }
+enum MenuItem { FIGHTERS, TOURNAMENT, TRAINING, TESTS, QUIT }
 
 var tournament := Tournament.new()
 var bonus := BonusRound.new()
@@ -50,12 +54,12 @@ var message := ""
 var result_delay := 0
 var hit_sound: AudioStreamPlayer
 var tick_sound: AudioStreamPlayer
+var music := AudioStreamPlayer.new()
 var announcer := AudioStreamPlayer.new()
 var language_settings_path := LANGUAGE_SETTINGS_PATH
-var language_menu_from := "menu"
 var title_settings := ConfigFile.new()
 var title_settings_path := TITLE_SETTINGS_PATH
-var master_volume := 100
+var music_volume := DEFAULT_MUSIC_VOLUME
 var volume_slider: HSlider
 var settings_focus: Array[Control] = []
 
@@ -71,6 +75,10 @@ func _ready() -> void:
 	add_child(interface)
 	hit_sound = make_sound(false)
 	tick_sound = make_sound(true)
+	music.name = "Music"
+	music.bus = MUSIC_BUS
+	add_child(music)
+	announcer.bus = VOICE_BUS
 	add_child(announcer)
 	survival.load_records()
 	Input.joy_connection_changed.connect(on_pad_connection)
@@ -93,26 +101,29 @@ func show_title(focus_index: int = TitleItem.PLAY) -> void:
 	set_neighbors(overlay_buttons)
 	overlay_buttons[focus_index].grab_focus()
 
-func show_settings(focus_index: int = 0) -> void:
+func show_settings(focus_index: int = SettingsItem.SOUND) -> void:
 	open_submenu("settings")
 	var sound := tr("SETTINGS_OFF") if AudioServer.is_bus_mute(0) else tr("SETTINGS_ON")
 	var display := tr("SETTINGS_FULLSCREEN") if is_fullscreen() else tr("SETTINGS_WINDOWED")
 	submenu_button(tr("SETTINGS_SOUND") % sound, 204, toggle_sound)
 	volume_slider = HSlider.new()
-	volume_slider.name = "MasterVolume"
+	volume_slider.name = "MusicVolume"
 	volume_slider.position = Vector2(130, 228)
 	volume_slider.size = Vector2(109, 22)
 	volume_slider.max_value = 100.0
 	volume_slider.step = 1.0
-	volume_slider.set_value_no_signal(master_volume)
+	volume_slider.set_value_no_signal(music_volume)
 	volume_slider.accessibility_name = tr("SETTINGS_VOLUME")
-	volume_slider.value_changed.connect(set_master_volume)
+	volume_slider.value_changed.connect(set_music_volume)
 	interface.add_child(volume_slider)
-	submenu_button(tr("SETTINGS_DISPLAY") % display, 254, toggle_fullscreen)
-	submenu_button(tr("MENU_LANGUAGE"), 280, show_language_menu)
-	submenu_button(tr("NAV_BACK"), 306, show_title.bind(TitleItem.SETTINGS))
+	submenu_button(tr("SETTINGS_DISPLAY") % display, 250, toggle_fullscreen)
+	submenu_button(tr("MENU_LANGUAGE"), 275, show_language_menu)
+	submenu_button(tr("MENU_CONTROLS"), 300, show_help)
+	submenu_button(tr("NAV_BACK"), 325, show_title.bind(TitleItem.SETTINGS))
+	for button in overlay_buttons:
+		button.size.y = 22.0
 	settings_focus.assign(overlay_buttons)
-	settings_focus.insert(1, volume_slider)
+	settings_focus.insert(SettingsItem.SOUND + 1, volume_slider)
 	set_neighbors(settings_focus)
 	overlay_buttons[focus_index].grab_focus()
 
@@ -123,20 +134,30 @@ func show_credits() -> void:
 
 func load_title_settings() -> void:
 	title_settings.load(title_settings_path)
-	var saved_volume: Variant = title_settings.get_value("audio", "volume", 100)
+	var saved_volume: Variant = title_settings.get_value("audio", "volume", DEFAULT_MUSIC_VOLUME)
 	if saved_volume is int:
-		master_volume = clampi(saved_volume, 0, 100)
-	AudioServer.set_bus_volume_linear(0, master_volume / 100.0)
+		music_volume = clampi(saved_volume, 0, 100)
+	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(MUSIC_BUS), music_volume / 100.0)
 	var muted: Variant = title_settings.get_value("audio", "muted", false)
 	AudioServer.set_bus_mute(0, muted is bool and muted)
 	var fullscreen: Variant = title_settings.get_value("display", "fullscreen", is_fullscreen())
 	if fullscreen is bool and fullscreen != is_fullscreen():
 		get_window().mode = Window.MODE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED
 
-func set_master_volume(value: float) -> void:
-	master_volume = roundi(value)
-	AudioServer.set_bus_volume_linear(0, master_volume / 100.0)
-	save_title_setting("audio", "volume", master_volume)
+func set_music_volume(value: float) -> void:
+	music_volume = roundi(value)
+	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(MUSIC_BUS), music_volume / 100.0)
+	save_title_setting("audio", "volume", music_volume)
+
+func play_music(track: AudioStreamMP3) -> void:
+	if music.stream == track and music.playing:
+		return
+	music.stream = track
+	music.play()
+
+func play_arena_music() -> void:
+	var location := campaign.location if campaign.active else 0
+	play_music(Campaign.LOCATIONS[location].music)
 
 func toggle_sound() -> void:
 	var muted := not AudioServer.is_bus_mute(0)
@@ -152,7 +173,7 @@ func toggle_fullscreen() -> void:
 	get_window().mode = Window.MODE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED
 	save_title_setting("display", "fullscreen", fullscreen)
 	if phase == "settings":
-		show_settings(1)
+		show_settings(SettingsItem.DISPLAY)
 
 func save_title_setting(section: String, key: String, value: Variant) -> void:
 	title_settings.set_value(section, key, value)
@@ -163,6 +184,7 @@ func save_title_setting(section: String, key: String, value: Variant) -> void:
 func show_menu() -> void:
 	announcer.stop()
 	campaign.active = false
+	play_music(Campaign.CHINA_MUSIC)
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 	view.texture_filter = CanvasItem.TEXTURE_FILTER_PARENT_NODE
 	phase = "menu"
@@ -170,12 +192,10 @@ func show_menu() -> void:
 	message = ""
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	clear_buttons()
-	var names := ["MENU_TOURNAMENT", "MENU_TRAINING", "MENU_TESTS", "MENU_FIGHTERS", "MENU_LANGUAGE", "MENU_CONTROLS", "MENU_QUIT"]
+	var names := ["MENU_FIGHTERS", "MENU_TOURNAMENT", "MENU_TRAINING", "MENU_TESTS", "MENU_QUIT"]
 	for i in names.size():
-		var y: int = [135, 168, 201, 234, 267, 300, 300][i]
-		var width := 117 if i in [MenuItem.HELP, MenuItem.QUIT] else 243
-		var x := 162 if i == MenuItem.QUIT else 36
-		var button := add_button(tr(names[i]), Vector2(x, y), Vector2(width, 28), i < MenuItem.LANGUAGE)
+		var y: int = [151, 185, 219, 253, 300][i]
+		var button := add_button(tr(names[i]), Vector2(36, y), Vector2(243, 28), i != MenuItem.QUIT)
 		button.pressed.connect(menu_action.bind(i))
 		menu_buttons.append(button)
 	set_neighbors(menu_buttons)
@@ -183,18 +203,14 @@ func show_menu() -> void:
 
 func menu_action(index: int) -> void:
 	match index:
+		MenuItem.FIGHTERS:
+			show_fighter_selection(false)
 		MenuItem.TOURNAMENT:
 			show_tournament_setup()
 		MenuItem.TRAINING:
 			show_training_menu()
 		MenuItem.TESTS:
 			show_test_menu()
-		MenuItem.FIGHTERS:
-			show_fighter_selection(false)
-		MenuItem.LANGUAGE:
-			show_language_menu()
-		MenuItem.HELP:
-			show_help()
 		MenuItem.QUIT:
 			get_tree().quit()
 
@@ -208,7 +224,6 @@ func load_language() -> void:
 	TranslationServer.set_locale(locale)
 
 func show_language_menu() -> void:
-	language_menu_from = phase
 	open_submenu("language_menu")
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(36, 114)
@@ -251,13 +266,10 @@ func select_language(locale: String) -> void:
 	close_language_menu()
 
 func close_language_menu() -> void:
-	if language_menu_from == "settings":
-		show_settings(2)
-	else:
-		show_menu()
-		menu_buttons[MenuItem.LANGUAGE].grab_focus()
+	show_settings(SettingsItem.LANGUAGE)
 
 func open_submenu(name: String) -> void:
+	play_music(Campaign.CHINA_MUSIC)
 	var uses_title_art := name in ArenaView.TITLE_ART_PHASES
 	if uses_title_art or phase in ArenaView.TITLE_ART_PHASES:
 		get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS \
@@ -393,6 +405,7 @@ func start_training_duel() -> void:
 
 func start_fight() -> void:
 	announcer.stop()
+	play_arena_music()
 	phase = "fight"
 	clear_player_actions()
 	Input.use_accumulated_input = false
@@ -401,6 +414,7 @@ func start_fight() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 func start_bonus(kind: String, difficulty: int, computer: bool = false) -> void:
+	play_arena_music()
 	clear_player_actions()
 	practice_cpu = computer
 	assign_solo_pad()
@@ -448,6 +462,7 @@ func start_training(guided: bool) -> void:
 	start_solo("training")
 
 func start_solo(name: String) -> void:
+	play_arena_music()
 	assign_solo_pad()
 	phase = name
 	clear_player_actions()
@@ -677,14 +692,16 @@ func show_help() -> void:
 
 func close_help() -> void:
 	clear_player_actions()
-	if help_from == "menu":
-		show_menu()
-		menu_buttons[MenuItem.HELP].grab_focus()
-	else:
-		phase = help_from
-		announcer.stream_paused = false
-		clear_buttons()
-		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	match help_from:
+		"settings":
+			show_settings(SettingsItem.CONTROLS)
+		"menu":
+			show_menu()
+		_:
+			phase = help_from
+			announcer.stream_paused = false
+			clear_buttons()
+			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 func clear_buttons() -> void:
 	result_delay = 0
@@ -883,8 +900,6 @@ func move_horizontal(offset: int) -> void:
 		return
 	if phase != "menu":
 		move_focus(offset)
-	elif focused == menu_buttons[MenuItem.HELP] or focused == menu_buttons[MenuItem.QUIT]:
-		menu_buttons[MenuItem.HELP if offset < 0 else MenuItem.QUIT].grab_focus()
 
 func activate_focus() -> void:
 	var button := get_viewport().gui_get_focus_owner() as Button
