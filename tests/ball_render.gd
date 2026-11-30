@@ -23,6 +23,7 @@ func run() -> void:
 	root.add_child(game)
 	await create_timer(1.0).timeout
 	var computer := "--computer" in OS.get_cmdline_user_args()
+	game.activate_focus()
 	game.menu_buttons[game.MenuItem.TESTS].pressed.emit()
 	game.overlay_buttons[3 if computer else 2].pressed.emit()
 	drawing_started = Time.get_ticks_usec()

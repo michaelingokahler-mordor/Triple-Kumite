@@ -3,6 +3,8 @@ extends Node2D
 const Art = preload("res://scripts/fighter_art.gd")
 const Campaign = preload("res://scripts/campaign.gd")
 const WATER = preload("res://assets/arena-ripples.png")
+const TITLE_ART = preload("res://assets/title-screen.png")
+const TITLE_ART_PHASES := ["title", "settings", "credits"]
 const DISPLAY_FONT = preload("res://assets/BarlowCondensed-ExtraBold.ttf")
 const MONO_FONT = preload("res://assets/IBMPlexMono-Medium.ttf")
 const VENUE_FONT = preload("res://assets/venue_font.tres")
@@ -33,6 +35,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if game == null:
+		return
+	if game.phase in TITLE_ART_PHASES:
+		draw_title_screen()
 		return
 	var location: int = game.campaign.location if game.campaign.active else 0
 	var venue: Dictionary = Campaign.LOCATIONS[location]
@@ -76,6 +81,24 @@ func draw_water() -> void:
 	var source := Rect2((frame % 6) * 192, (frame / 6) * 64, 192, 64)
 	draw_texture_rect_region(WATER, Rect2(270, 211, 192, 64), source)
 
+func draw_title_screen() -> void:
+	draw_texture_rect(TITLE_ART, Rect2(0, 0, 640, 360), false)
+	match game.phase:
+		"title":
+			text(tr("MENU_NAVIGATION"), 35, 325, 8, PAPER)
+		"settings", "credits":
+			panel(Rect2(22, 177, 272, 165))
+			draw_rect(Rect2(22, 177, 272, 2), Color("d07c54"))
+			var heading := "TITLE_SETTINGS" if game.phase == "settings" else "TITLE_CREDITS"
+			text(tr(heading), 36, 201, 22, PAPER, DISPLAY_FONT)
+			if game.phase == "settings":
+				text(tr("SETTINGS_VOLUME"), 36, 243, 10, PAPER)
+				right_text(tr("SETTINGS_VOLUME_VALUE") % game.master_volume, 279, 243, 10, PAPER)
+			else:
+				var credit_keys := ["CREDITS_STUDIO", "CREDITS_TITLE_ART", "CREDITS_KARATE_SPRITES", "CREDITS_ENGINE_AND_FONTS"]
+				for row in credit_keys.size():
+					text(tr(credit_keys[row]), 36, 225 + row * 19, 10, PAPER)
+
 func draw_menu() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.04, 0.06, 0.12, 0.11))
 	draw_rect(Rect2(22, 25, 272, 320), Color(0.06, 0.085, 0.15, 0.96))
@@ -97,8 +120,8 @@ func draw_menu() -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, 244, 9, -1, MUTED)
 			text(tr("MENU_CPU_SEATS"), 36, 151, 9, MUTED)
 		_:
-			text("TRIPLE", 34, 78, 53, PAPER, DISPLAY_FONT)
-			text("KUMITE", 34, 124, 53, GOLD, DISPLAY_FONT)
+			text(tr("TITLE_GAME_LINE_1"), 34, 78, 39, PAPER, DISPLAY_FONT)
+			text(tr("TITLE_GAME_LINE_2"), 34, 124, 53, GOLD, DISPLAY_FONT)
 	text(tr("MENU_NAVIGATION"), 36, 336, 9, MUTED)
 	if game.phase == "fighter_menu":
 		var count: int = game.style_buttons.size()

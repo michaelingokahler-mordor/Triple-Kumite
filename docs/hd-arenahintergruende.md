@@ -1,4 +1,4 @@
-# HD-Hintergründe für Triple Kumite
+# HD-Hintergründe für International Kumite
 
 Für eine neue HD-Arena ist **1920 × 1080 Pixel (16:9) als PNG** das Zielformat. Die Spiellogik verwendet 640 × 360 Einheiten. Das Hintergrundbild behält beim Einbau seine volle Auflösung. So können Fels, Laub, Mauerwerk und Wasser feiner gezeichnet sein als die Kämpfer. Die freigegebene [Strandarena in Rio](../assets/arena-rio.png) ist die HD-Referenz.
 

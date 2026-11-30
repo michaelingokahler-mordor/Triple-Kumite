@@ -1,8 +1,8 @@
-# Triple Kumite
+# International Kumite
 
-Spielbarer Windows-Prototyp mit Godot 4.5.1. Starte `build/Triple-Kumite-0.7.0.exe`. F11 wechselt zwischen Vollbild und Fenster.
+Spielbarer Windows-Prototyp mit Godot 4.5.1. Starte `build/International-Kumite-0.8.1.exe`. F11 wechselt zwischen Vollbild und Fenster.
 
-Beim ersten Start ist Englisch voreingestellt. Im Hauptmenü wechselst du über **Sprache / Language** zwischen Englisch und Deutsch. Das Spiel übernimmt und speichert die Auswahl sofort.
+Über **Spielen** öffnest du das Hauptmenü. Unter **Einstellungen** kannst du Lautstärke, Sound, Fenstermodus und Sprache ändern. Beim ersten Start ist Englisch voreingestellt. Im Hauptmenü wechselst du über **Sprache / Language** zwischen Englisch und Deutsch. Das Spiel übernimmt und speichert die Auswahl sofort.
 
 ## Turnier
 
@@ -69,4 +69,4 @@ godot --headless --path . --export-release "Windows x64"
 
 Der Spielbereich hat 640 × 360 logische Einheiten. Japan und Marokko verwenden Hintergründe mit 640 × 360 Pixeln. Japan nutzt einen Wasserloop aus 24 Bildern. Der Kasbah-Hof wurde mit ImageGen erzeugt. Die Arenen in Rio, Bangkok, Seoul, Paris, auf Java und an der Großen Mauer verwenden Hintergründe mit 1920 × 1080 Pixeln. In Rio läuft eine kleine Welle über den nassen Sand und zieht sich wieder zurück. In Bangkok bewegt sich die goldene Spiegelung des Wat Arun auf dem Chao Phraya. In Seoul trägt jedes der beiden roten Turnierbanner die Aufschrift 서울 (Seoul). Die Tücher schwingen leicht im Wind. Das rechte folgt dem linken mit einer halben Sekunde Verzögerung. In Paris zieht eine Wolkenspiegelung über die linke Glasfläche der Pyramide. In einer Pfütze auf dem Hof kräuselt sich gelegentlich das Spiegelbild der Fassade. In Borobudur zieht der Morgennebel zwischen den bewaldeten Hügeln hinter den Stupas hindurch.
 
-Die Karate-Sprites stammen von Runway. Die sieben weiteren Stile wurden mit ImageGen anhand der freigegebenen Figurenentwürfe und der vorhandenen Posen gestaltet. Die beiliegenden OFL-Dateien gehören zu Barlow Condensed und IBM Plex. Für 서울 enthält Kumite Hangul die beiden Silben aus IBM Plex Sans KR Medium. Dafür gilt dieselbe [OFL-Lizenz](assets/IBMPlexMono-OFL.txt) wie für IBM Plex Mono.
+Das Titelbild stammt von ImageGen. Die Karate-Sprites stammen von Runway. Die sieben weiteren Stile wurden mit ImageGen anhand der freigegebenen Figurenentwürfe und der vorhandenen Posen gestaltet. Die beiliegenden OFL-Dateien gehören zu Barlow Condensed und IBM Plex. Für 서울 enthält Kumite Hangul die beiden Silben aus IBM Plex Sans KR Medium. Dafür gilt dieselbe [OFL-Lizenz](assets/IBMPlexMono-OFL.txt) wie für IBM Plex Mono.

@@ -27,12 +27,13 @@ func run() -> void:
 		test_input()
 		test_survival()
 		test_survival_save_failure()
+		await test_title_screen()
 		await test_language()
 		await test_game()
 		await test_computer_ball_practice()
 	for failure in failures:
 		printerr(failure)
-	print("Triple Kumite smoke tests: %d failures" % failures.size())
+	print("%s smoke tests: %d failures" % [ProjectSettings.get_setting("application/config/name"), failures.size()])
 	quit(int(not failures.is_empty()))
 
 func test_fight() -> void:
@@ -596,12 +597,100 @@ func test_survival_save_failure() -> void:
 		"A shorter run can set a new record once saving is possible again")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
+func test_title_screen() -> void:
+	var game = load("res://main.tscn").instantiate()
+	var profile := OS.get_temp_dir().path_join("kumite-title-%d.cfg" % OS.get_process_id())
+	game.language_settings_path = profile + ".language"
+	game.title_settings_path = profile
+	root.add_child(game)
+	check(game.phase == "title", "The title screen opens when the game starts")
+	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS,
+		"The title artwork renders at the display resolution")
+	if game.phase != "title":
+		game.queue_free()
+		await process_frame
+		return
+	check(get_focus_owner_text() == "Play" and game.overlay_buttons.size() == 3,
+		"The title offers Play, Settings and Credits, with Play focused")
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_DPAD_DOWN
+	pad.pressed = true
+	game._input(pad)
+	pad.button_index = JOY_BUTTON_A
+	game._input(pad)
+	check(game.phase == "settings", "Gamepad opens Settings from the title")
+	var sliders: Array[Node] = game.interface.find_children("*", "HSlider", true, false)
+	check(sliders.size() == 1, "Settings exposes a volume slider")
+	if sliders.size() == 1:
+		var slider := sliders[0] as HSlider
+		pad.button_index = JOY_BUTTON_DPAD_DOWN
+		game._input(pad)
+		check(slider.has_focus(), "D-pad navigation reaches the volume slider")
+		pad.button_index = JOY_BUTTON_DPAD_LEFT
+		game._input(pad)
+		check(slider.value == 95 and is_equal_approx(AudioServer.get_bus_volume_linear(0), 0.95),
+			"The D-pad adjusts the slider and the master audio level")
+		var key := InputEventKey.new()
+		key.keycode = KEY_RIGHT
+		key.pressed = true
+		game._input(key)
+		check(slider.value == 100, "Keyboard arrows also adjust the volume")
+		slider.value = 0
+		check(AudioServer.get_bus_volume_linear(0) == 0.0, "Zero volume silences the master bus")
+		slider.value = 65
+	game.overlay_buttons[0].pressed.emit()
+	check(AudioServer.is_bus_mute(0), "Sound settings mute the game's Master audio bus")
+	game.overlay_buttons[1].pressed.emit()
+	var settings := ConfigFile.new()
+	check(settings.load(profile) == OK and settings.get_value("audio", "muted", false),
+		"Sound settings persist after changing the display mode")
+	var saved_display: Variant = settings.get_value("display", "fullscreen", "")
+	check(saved_display is bool, "The display mode is saved")
+	game.overlay_buttons[2].pressed.emit()
+	for button in game.overlay_buttons:
+		if button.text == "Deutsch":
+			button.pressed.emit()
+			break
+	check(game.phase == "settings" and game.overlay_buttons[2].has_focus()
+		and TranslationServer.get_locale() == "de",
+		"Changing language returns to Settings in the selected language")
+	pad.button_index = JOY_BUTTON_B
+	game._input(pad)
+	check(game.phase == "title" and get_focus_owner_text() == "Einstellungen",
+		"Back returns to the localized title with Settings focused")
+	game.overlay_buttons[2].pressed.emit()
+	check(game.phase == "credits" and get_focus_owner_text() == "Zurück", "Credits are reachable from the title")
+	game.overlay_buttons[0].pressed.emit()
+	game.overlay_buttons[0].pressed.emit()
+	check(game.phase == "menu" and game.menu_buttons.size() == 7, "Play opens the existing game menu")
+	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT,
+		"Play restores the pixel-art viewport for the game menu")
+	game.queue_free()
+	await process_frame
+	AudioServer.set_bus_mute(0, false)
+	game = load("res://main.tscn").instantiate()
+	game.language_settings_path = profile + ".language"
+	game.title_settings_path = profile
+	root.add_child(game)
+	check(AudioServer.is_bus_mute(0) and TranslationServer.get_locale() == "de",
+		"Restart restores both mute and language preferences")
+	check(is_equal_approx(AudioServer.get_bus_volume_linear(0), 0.65),
+		"Restart restores the saved volume independently of mute")
+	game.queue_free()
+	await process_frame
+	AudioServer.set_bus_mute(0, false)
+	AudioServer.set_bus_volume_linear(0, 1.0)
+	DirAccess.remove_absolute(profile)
+	DirAccess.remove_absolute(profile + ".language")
+
+
 func test_language() -> void:
 	var game = load("res://main.tscn").instantiate()
 	var path := OS.get_temp_dir().path_join("kumite-language-test-%d.cfg" % OS.get_process_id())
 	game.language_settings_path = path
 	root.add_child(game)
 	check(TranslationServer.get_locale() == "en", "A fresh profile starts in English")
+	game.activate_focus()
 	game.menu_buttons[game.MenuItem.LANGUAGE].pressed.emit()
 	check(get_focus_owner_text() == "English", "The language menu focuses the active language")
 	var pad := InputEventJoypadButton.new()
@@ -623,6 +712,7 @@ func test_language() -> void:
 	game.language_settings_path = path
 	root.add_child(game)
 	check(TranslationServer.get_locale() == "de", "A saved German choice overrides the English default on restart")
+	game.activate_focus()
 	game.menu_buttons[game.MenuItem.LANGUAGE].pressed.emit()
 	var english: Button = null
 	for button in game.overlay_buttons:
