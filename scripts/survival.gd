@@ -10,6 +10,8 @@ const HINTS := [
 	"SURVIVAL_GRENADES_HINT",
 ]
 const FLOOR := 310.0
+const HAZARD_START_X := 62.0
+const LOW_ARROW_Y := FLOOR - 11.0
 const START_X := 404.0
 const KICKS := ["shin", "sweep", "turn_sweep", "body", "high", "turn_kick", "flying", "double"]
 const RECORD_PATH := "user://training-times.cfg"
@@ -22,6 +24,7 @@ var finished := false
 var record := false
 var records := ConfigFile.new()
 var record_path := RECORD_PATH
+var save_player_record: Callable
 var hazards: Array[Dictionary] = []
 var effects: Array[Dictionary] = []
 var random := RandomNumberGenerator.new()
@@ -107,11 +110,11 @@ func spawn() -> void:
 	var intervals := [136, 124, 125, 150]
 	var minimums := [29, 39, 42, 52]
 	var speed: float = speeds[mode] + minf(4.3, seconds * 0.058)
-	var x := 62.0
+	var x := HAZARD_START_X
 	var y := FLOOR - 12.0
 	var fuse := 0
 	if mode == 1:
-		y = FLOOR - 53.0 if spawn_count % 2 == 0 else FLOOR - 11.0
+		y = FLOOR - 53.0 if spawn_count % 2 == 0 else LOW_ARROW_Y
 	elif mode == 2:
 		y = FLOOR - [50.0, 34.0, 16.0][random.randi_range(0, 2)]
 	elif mode == 3:
@@ -153,7 +156,7 @@ func end_run() -> void:
 		return
 	var key: String = KEYS[mode]
 	records.set_value("times", key, ticks)
-	record = records.save(record_path) == OK
+	record = save_player_record.call(key, ticks) if save_player_record.is_valid() else records.save(record_path) == OK
 	if not record:
 		if previous_time > 0:
 			records.set_value("times", key, previous_time)

@@ -49,13 +49,18 @@ const COUNTRY_CALLS := {
 var active := false
 var location := 0
 var round := 1
+# The stage to continue with after the current fight's result screen.
+var stage := "rounds"
 var deciding := false
 var contenders: Array[int] = []
 var roster: Array[int] = []
 var wins: Array[int] = []
+var points: Array[int] = []
+var ranking: Array[int] = []
 var winner := -1
 var finished := false
 var qualified := false
+var round_recorded := false
 
 func start() -> void:
 	active = true
@@ -64,31 +69,91 @@ func start() -> void:
 
 func start_location() -> void:
 	round = 1
+	stage = "rounds"
 	deciding = false
 	finished = false
 	qualified = false
+	round_recorded = false
 	winner = -1
 	roster.assign([0, 1, 2])
 	contenders.clear()
+	ranking.clear()
 	wins.assign([0, 0, 0])
+	points.assign([0, 0, 0])
 
-func record_round(round_winners: Array[int], human_slots: Array[bool]) -> void:
-	if deciding:
-		if round_winners.size() == 1:
-			complete_location(roster[round_winners[0]], human_slots)
+func record_round(round_winners: Array[int], human_slots: Array[bool], combat_points: Array[int]) -> void:
+	if round_recorded or finished or stage == "courtyard":
 		return
+	if stage == "rematch" or deciding:
+		if round_winners.size() != 1:
+			return
+		round_recorded = true
+		var slot := roster[round_winners[0]]
+		if stage == "rematch":
+			complete_location(slot, human_slots)
+		else:
+			resolve_tiebreak(slot, human_slots)
+		return
+
+	round_recorded = true
+	for i in roster.size():
+		points[roster[i]] += combat_points[i]
 	if round_winners.size() == 1:
 		wins[roster[round_winners[0]]] += 1
 	if round < ROUNDS_PER_LOCATION:
 		return
-	var best: int = wins.max()
-	for slot in wins.size():
-		if wins[slot] == best:
-			contenders.append(slot)
-	if contenders.size() == 1:
-		complete_location(contenders[0], human_slots)
+
+	ranking.assign(roster)
+	ranking.sort_custom(func(a: int, b: int) -> bool:
+		if wins[a] == wins[b]:
+			if points[a] == points[b]:
+				return a < b # Tied CPUs keep their original seat order.
+			return points[a] > points[b]
+		return wins[a] > wins[b])
+	for i in range(1, ranking.size()):
+		var previous := ranking[i - 1]
+		var current := ranking[i]
+		if wins[previous] == wins[current] and points[previous] == points[current]:
+			if contenders.is_empty():
+				contenders.append(previous)
+			contenders.append(current)
+	check_tiebreak(human_slots)
+
+func resolve_tiebreak(slot: int, human_slots: Array[bool]) -> void:
+	# The winner takes the highest place still shared by the tied group.
+	var place := ranking.find(contenders[0])
+	ranking.erase(slot)
+	ranking.insert(place, slot)
+	contenders.erase(slot)
+	check_tiebreak(human_slots)
+
+func check_tiebreak(human_slots: Array[bool]) -> void:
+	if contenders.size() > 1 and contenders.any(func(slot: int) -> bool: return human_slots[slot]):
+		stage = "tiebreak"
+		return
+	contenders.clear()
+	finish_ranking(human_slots)
+
+func finish_ranking(human_slots: Array[bool]) -> void:
+	if human_slots[ranking[1]]:
+		stage = "courtyard"
+	else:
+		complete_location(ranking[0], human_slots)
+
+func resolve_courtyard(success: bool, human_slots: Array[bool]) -> void:
+	if stage != "courtyard":
+		return
+	if not success:
+		complete_location(ranking[0], human_slots)
+		return
+	stage = "rematch"
+	deciding = false
+	round_recorded = false
+	round += 1
+	roster.assign([ranking[0], ranking[1]])
 
 func complete_location(slot: int, human_slots: Array[bool]) -> void:
+	stage = "complete"
 	winner = slot
 	finished = true
 	qualified = has_next_location() and human_slots[winner]
@@ -107,11 +172,16 @@ func route_text() -> String:
 	return " →\u00a0".join(countries)
 
 func next_round() -> void:
-	if not deciding and round == ROUNDS_PER_LOCATION:
-		deciding = true
+	if not round_recorded or stage not in ["rounds", "tiebreak"]:
+		return
+	deciding = stage == "tiebreak"
+	if deciding:
 		roster.assign(contenders)
+	round_recorded = false
 	round += 1
 
 func next_location() -> void:
+	if not qualified:
+		return
 	location += 1
 	start_location()

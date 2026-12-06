@@ -1,5 +1,7 @@
 extends RefCounted
 
+signal special_requested(direction: Vector2i)
+
 const NORMAL := ["turn_punch", "jump", "punch", "back", "idle", "walk", "duck_punch", "sweep", "shin"]
 const MODIFIED := ["double", "flying", "headbutt", "flip", "idle", "body", "turn_kick", "turn_sweep", "high"]
 const WALK_SPEED := 1.35
@@ -17,6 +19,7 @@ const PAD_PUNCH := 5
 const PAD_KICK := 6
 const PAD_JUMP := 7
 const PAD_TURN := 8
+const PAD_SPECIAL := 9
 const INPUT_BUFFER_FRAMES := 6
 const ROLL_FRAMES := 32
 const ROLL_SPEED := 2.65
@@ -46,6 +49,7 @@ const ATTACKS := {
 }
 
 var x := 320.0
+var arena_bounds := Vector2(LEFT_EDGE, RIGHT_EDGE)
 var previous_x := 320.0
 var face := 1
 var points := 0
@@ -76,6 +80,9 @@ static func select_move(direction: Vector2i, modifier: bool, facing: int) -> Str
 	return MODIFIED[index] if modifier else NORMAL[index]
 
 static func player_move(direction: Vector2i, group: int, facing: int) -> String:
+	if group == PAD_SPECIAL:
+		# Style-specific moves consume this command independently of the direction table.
+		return "idle"
 	if group == PAD_TURN:
 		return "turn"
 	if group == PAD_MOVE:
@@ -142,7 +149,9 @@ func step(command: Vector3i, threat_in_front: bool) -> void:
 	if player_input:
 		var direction := Vector2i(command.x, command.y)
 		selected = player_move(direction, PAD_MOVE, face)
-		if command.z > PAD_MOVE:
+		if command.z == PAD_SPECIAL:
+			special_requested.emit(direction)
+		elif command.z > PAD_MOVE:
 			var requested := player_move(direction, command.z, face)
 			if requested != "idle":
 				buffered_action = requested
@@ -244,7 +253,7 @@ static func arc(frame: int, duration: int, height: float) -> float:
 	return sin(clampf(float(frame) / duration, 0.0, 1.0) * PI) * height
 
 func limit_position() -> void:
-	x = clampf(x, LEFT_EDGE, RIGHT_EDGE)
+	x = clampf(x, arena_bounds.x, arena_bounds.y)
 
 func can_hit(target) -> bool:
 	if not attack_live or target.down > 0 or target.protection > 0:

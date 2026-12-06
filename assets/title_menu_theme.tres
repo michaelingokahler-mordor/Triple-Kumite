@@ -1,0 +1,27 @@
+[gd_resource type="Theme" load_steps=5 format=3]
+
+[ext_resource type="FontFile" path="res://assets/InternationalKumiteBrush.ttf" id="1_font"]
+[ext_resource type="Texture2D" path="res://assets/title-menu-brush.png" id="2_brush"]
+
+[sub_resource type="StyleBoxEmpty" id="Empty"]
+content_margin_left = 10.0
+content_margin_right = 6.0
+
+[sub_resource type="StyleBoxTexture" id="Brush"]
+texture = ExtResource("2_brush")
+modulate_color = Color(0.7765, 0.2157, 0.1255, 1)
+expand_margin_left = 5.0
+expand_margin_bottom = 1.0
+
+[resource]
+Button/fonts/font = ExtResource("1_font")
+Button/font_sizes/font_size = 16
+Button/colors/font_color = Color(1, 0.9176, 0.7882, 1)
+Button/colors/font_focus_color = Color(1, 0.9176, 0.7882, 1)
+Button/colors/font_hover_color = Color(1, 0.9176, 0.7882, 1)
+Button/colors/font_pressed_color = Color(1, 0.9176, 0.7882, 1)
+Button/colors/font_hover_pressed_color = Color(1, 0.9176, 0.7882, 1)
+Button/styles/normal = SubResource("Empty")
+Button/styles/hover = SubResource("Empty")
+Button/styles/pressed = SubResource("Empty")
+Button/styles/focus = SubResource("Brush")

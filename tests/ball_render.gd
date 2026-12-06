@@ -20,37 +20,52 @@ func run() -> void:
 		quit(1)
 		return
 	game = load("res://main.tscn").instantiate()
+	var profile := OS.get_temp_dir().path_join("kumite-ball-render-%d" % OS.get_process_id())
+	game.language_settings_path = profile + ".language"
+	game.title_settings_path = profile + ".settings"
 	root.add_child(game)
+	# Keep the measured flight running when a test runner takes window focus.
+	root.focus_exited.disconnect(game.on_focus_lost)
 	await create_timer(1.0).timeout
-	var computer := "--computer" in OS.get_cmdline_user_args()
 	game.activate_focus()
-	game.menu_buttons[game.MenuItem.TESTS].pressed.emit()
-	game.overlay_buttons[3 if computer else 2].pressed.emit()
+	game.menu_buttons[game.MenuItem.TRAINING].pressed.emit()
+	game.overlay_buttons[5].pressed.emit()
+	game.pads[0] = 7
+	var aimed_ball := 0
 	drawing_started = Time.get_ticks_usec()
 	last_draw = drawing_started
 	RenderingServer.frame_post_draw.connect(inspect_frame)
-	while not game.bonus.finished and Time.get_ticks_usec() - drawing_started < 30000000:
+	while game.phase == "bonus" and Time.get_ticks_usec() - drawing_started < 30000000:
+		if not game.bonus.ball.is_empty() and game.bonus.count != aimed_ball:
+			aimed_ball = game.bonus.count
+			var height := roundi((float(game.bonus.ball.target_y) - game.bonus.SHIELD_CENTER) / game.bonus.SHIELD_STEP)
+			send_direction(Vector2i(game.bonus.ball.side, height))
 		await process_frame
 	RenderingServer.frame_post_draw.disconnect(inspect_frame)
+	if intervals.is_empty():
+		printerr("No flight frames were rendered. Current phase: ", game.phase)
+		quit(1)
+		return
 	intervals.sort()
 	var p95: float = intervals[mini(intervals.size() - 1, int(intervals.size() * 0.95))]
 	var median: float = intervals[intervals.size() / 2]
 	if not game.bonus.finished or flight_frames[0] < 140 or flight_frames[-1] < 75:
-		failures.append("Incomplete ball round or too few visible flight frames: %s" % str(flight_frames))
+		failures.append("Incomplete ball round or too few visible flight frames in %s: %s" % [game.phase, str(flight_frames)])
 	if missing_balls > 0:
 		failures.append("Ball missing from %d rendered frames" % missing_balls)
 	if p95 > 35.0:
 		failures.append("Frame pacing exceeds 35 ms at p95: %.2f ms" % p95)
-	if computer and game.bonus.score != 600:
-		failures.append("Computer did not deflect all six balls")
+	if game.bonus.score != 600:
+		failures.append("Controller input did not deflect all six balls")
 	print("BALL_RENDER version=%s frames=%d flight_frames=%s missing=%d median=%.2fms p95=%.2fms" % [ProjectSettings.get_setting("application/config/version"), intervals.size(), str(flight_frames), missing_balls, median, p95])
-	print("BALL_RESULT computer=%s score=%d" % [computer, game.bonus.score])
+	print("BALL_RESULT score=", game.bonus.score)
 	await inspect_controller()
 	print("SHIELD_RENDER event_to_draw_ms=", controller_latencies)
 	for failure in failures:
 		printerr(failure)
+	game.music.stop()
 	game.queue_free()
-	await process_frame
+	await create_timer(0.35).timeout
 	quit(0 if failures.is_empty() else 1)
 
 func inspect_frame() -> void:
@@ -74,18 +89,13 @@ func inspect_controller() -> void:
 	# Isolate shield response from ball movement and the fixed physics tick.
 	game.set_physics_process(false)
 	game.show_menu()
-	game.menu_buttons[game.MenuItem.TESTS].pressed.emit()
-	game.overlay_buttons[2].pressed.emit()
+	game.menu_buttons[game.MenuItem.TRAINING].pressed.emit()
+	game.overlay_buttons[5].pressed.emit()
 	game.pads[0] = 7
 	for target in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(1, 1)]:
 		await RenderingServer.frame_post_draw
 		var sent := Time.get_ticks_usec()
-		for axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
-			var event := InputEventJoypadMotion.new()
-			event.device = 7
-			event.axis = axis
-			event.axis_value = 0.9 * (target.x if axis == JOY_AXIS_LEFT_X else target.y)
-			Input.parse_input_event(event)
+		send_direction(target)
 		if game.bonus.face != target.x or game.bonus.guard != target.y:
 			failures.append("Shield does not immediately follow delivered controller direction %s" % target)
 		await RenderingServer.frame_post_draw
@@ -101,3 +111,12 @@ func inspect_controller() -> void:
 	for latency in controller_latencies:
 		if latency > 35.0:
 			failures.append("Controller event takes more than 35 ms to render: %.2f" % latency)
+
+func send_direction(target: Vector2i) -> void:
+	for axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		var event := InputEventJoypadMotion.new()
+		event.device = 7
+		event.axis = axis
+		event.axis_value = 0.9 * (target.x if axis == JOY_AXIS_LEFT_X else target.y)
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()

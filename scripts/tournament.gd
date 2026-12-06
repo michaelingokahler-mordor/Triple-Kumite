@@ -21,14 +21,18 @@ class ComputerState:
 	var defense := Vector3i.ZERO
 
 var fighters: Array = []
+var arena_bounds := Vector2(Fighter.LEFT_EDGE, Fighter.RIGHT_EDGE)
 var humans: Array[bool] = []
 var winners: Array[int] = []
 var places: Array[int] = []
 var frames_left := ROUND_FRAMES
+var elapsed_frames := 0
 var finished := false
 var match_over := false
 var elimination_enabled := true
 var sudden_death := false
+var rematch := false
+var overtime := false
 var eliminated := -1
 var round_number := 1
 class ScoredHit:
@@ -56,6 +60,7 @@ var random := RandomNumberGenerator.new()
 func start(slots: int, people: int, eliminate_each_round: bool = true) -> void:
 	elimination_enabled = eliminate_each_round
 	sudden_death = false
+	rematch = false
 	fighters.clear()
 	humans.clear()
 	for i in slots:
@@ -69,7 +74,9 @@ func reset_round() -> void:
 	var positions := [243.0, 397.0] if fighters.size() == 2 else [201.0, 320.0, 439.0]
 	computers.clear()
 	for i in fighters.size():
-		fighters[i].reset(positions[i], -1 if i == fighters.size() - 1 else 1)
+		fighters[i].arena_bounds = arena_bounds
+		var position := remap(float(positions[i]), Fighter.LEFT_EDGE, Fighter.RIGHT_EDGE, arena_bounds.x, arena_bounds.y)
+		fighters[i].reset(position, -1 if i == fighters.size() - 1 else 1)
 		fighters[i].extra_windup = WINDUP_TICKS if not humans[i] else 0
 		fighters[i].footwork_scale = FOOTWORK
 		computers.append(ComputerState.new())
@@ -78,7 +85,9 @@ func reset_round() -> void:
 	winners.clear()
 	places.clear()
 	frames_left = ROUND_FRAMES
+	elapsed_frames = 0
 	finished = false
+	overtime = false
 	match_over = false
 	eliminated = -1
 	time_bonus = 0
@@ -92,7 +101,8 @@ func tick(commands: Array) -> void:
 		step_reposition()
 	if resetting and fighters.size() == 2:
 		return
-	frames_left -= 1
+	frames_left = maxi(0, frames_left - 1)
+	elapsed_frames += 1
 	for i in fighters.size():
 		if resetting and i in reset_slots:
 			continue
@@ -107,7 +117,7 @@ func tick(commands: Array) -> void:
 				threatened = true
 		fighter.step(commands[i], threatened)
 	separate_fighters()
-	var strikes: Array[Vector3i] = []
+	var strikes: Array[Vector2i] = []
 	for i in fighters.size():
 		if resetting and i in reset_slots:
 			continue
@@ -115,9 +125,7 @@ func tick(commands: Array) -> void:
 		for j in fighters.size():
 			if i == j or (resetting and j in reset_slots) or not attacker.can_hit(fighters[j]):
 				continue
-			var target = fighters[j]
-			var front: bool = (attacker.x - target.x) * target.face >= 0.0
-			strikes.append(Vector3i(i, j, 2 if front else 1))
+			strikes.append(Vector2i(i, j))
 	var hit_targets: Array[int] = []
 	var involved: Array[int] = []
 	for strike in strikes:
@@ -126,9 +134,10 @@ func tick(commands: Array) -> void:
 		var attacker = fighters[strike.x]
 		var target = fighters[strike.y]
 		var earned: int = Fighter.ATTACKS[attacker.action][2]
-		if strike.z == 1 and attacker.action != "double":
+		var from_behind: bool = (attacker.x - target.x) * target.face < 0.0
+		if from_behind and attacker.action != "double":
 			earned = earned >> 1
-		attacker.points += strike.z
+		attacker.points += 1
 		attacker.round_score += earned
 		attacker.total += earned
 		target.hit_label = "+%d" % earned
@@ -143,10 +152,14 @@ func tick(commands: Array) -> void:
 		if strike.y in hit_targets:
 			fighters[strike.y].knock_down(fighters[strike.x].x)
 			hit_targets.erase(strike.y)
-	for fighter in fighters:
-		if fighter.points >= 6 or frames_left <= 0 or (sudden_death and hits > 0):
-			finish_round()
-			break
+	if sudden_death or overtime:
+		# Two attackers reaching the same target are also simultaneous.
+		if not strikes.is_empty():
+			var scorer := strikes[0].x
+			if strikes.all(func(strike: Vector2i) -> bool: return strike.x == scorer):
+				finish_round(scorer)
+	elif frames_left == 0 or fighters.any(func(fighter) -> bool: return fighter.points >= 6):
+		finish_round()
 	if hits > 0 and not finished:
 		start_reposition(involved)
 
@@ -164,7 +177,7 @@ func start_reposition(involved: Array[int]) -> void:
 		computers[slot] = ComputerState.new()
 	var span := RESET_DISTANCE * (reset_slots.size() - 1)
 	var start_x := clampf((reset_from[0] + reset_from[-1] - span) * 0.5,
-		Fighter.LEFT_EDGE, Fighter.RIGHT_EDGE - span)
+		arena_bounds.x, arena_bounds.y - span)
 	for i in reset_slots.size():
 		reset_to.append(start_x + i * RESET_DISTANCE)
 
@@ -211,21 +224,31 @@ func separate_fighters() -> void:
 		fighters[i].x += clampf(correction[i], -1.5, 1.5)
 		fighters[i].limit_position()
 
-func finish_round() -> void:
-	finished = true
+func finish_round(deciding_scorer: int = -1) -> void:
 	for i in fighters.size():
 		places.append(i)
 	places.sort_custom(func(a: int, b: int) -> bool:
+		if a == deciding_scorer or b == deciding_scorer:
+			return a == deciding_scorer and b != deciding_scorer
 		var first = fighters[a]
 		var second = fighters[b]
 		if first.points == second.points:
 			return first.round_score > second.round_score
 		return first.points > second.points)
 	var leader = fighters[places[0]]
-	for i in places:
-		if fighters[i].points == leader.points and fighters[i].round_score == leader.round_score:
-			winners.append(i)
-	if leader.points >= 6:
+	if deciding_scorer >= 0:
+		winners.append(deciding_scorer)
+	else:
+		for i in places:
+			if fighters[i].points == leader.points and fighters[i].round_score == leader.round_score:
+				winners.append(i)
+	if rematch and winners.size() > 1:
+		overtime = true
+		places.clear()
+		winners.clear()
+		return
+	finished = true
+	if deciding_scorer < 0 and leader.points >= 6:
 		time_bonus = int(ceil(frames_left / 60.0)) * 100
 		for i in winners:
 			fighters[i].total += time_bonus
@@ -250,7 +273,7 @@ func computer_command(index: int) -> Vector3i:
 	if fighter.action in ["jump", "flip", "landing"]:
 		return Vector3i.ZERO
 
-	var tick_index := ROUND_FRAMES - frames_left
+	var tick_index := elapsed_frames
 	var opponent_index := -1
 	var threat_index := -1
 	var opponent_distance := INF

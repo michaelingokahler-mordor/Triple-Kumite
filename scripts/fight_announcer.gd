@@ -1,6 +1,7 @@
 extends AudioStreamPlayer
 
 const WINNERS := ["white-wins", "red-wins", "blue-wins"]
+const QUALIFICATIONS := ["white-qualified", "red-qualified", "blue-qualified"]
 const TECHNIQUES := {
 	"punch": "punch", "duck_punch": "punch", "turn_punch": "punch", "turn_duck_punch": "punch",
 	"shin": "low-kick", "body": "kick", "high": "high-kick", "turn_kick": "high-kick",
@@ -23,9 +24,12 @@ func say(cue: String) -> void:
 func say_start(country_call: AudioStream) -> void:
 	say("start-" + country_call.resource_path.get_file().get_basename())
 
-func say_result(winner: int, final_cue: String) -> void:
+static func winner_cue(slot: int) -> String:
+	return "draw" if slot < 0 else WINNERS[slot]
+
+func say_result(first_cue: String, final_cue: String = "") -> void:
 	clear_calls()
-	say("draw" if winner < 0 else WINNERS[winner])
+	say(first_cue)
 	ending = final_cue
 	ending_delay = 0.5
 

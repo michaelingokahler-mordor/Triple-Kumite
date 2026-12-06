@@ -19,8 +19,6 @@ func run() -> void:
 		test_duel_defense_and_reach()
 		test_duel_reset()
 		test_triad_pacing()
-		test_training_sequence()
-		test_bonus()
 		test_ball_practice()
 		test_practice_lanes()
 		test_ball_shuffle()
@@ -28,16 +26,56 @@ func run() -> void:
 		test_survival()
 		test_survival_save_failure()
 		await test_title_screen()
+		await test_menu_sparring()
 		await test_language()
+		await test_keyboard_bindings()
 		await test_game()
+		await test_second_chance()
 		await test_fight_announcements()
-		await test_computer_ball_practice()
+		await test_training_entries()
 		# Let the audio mixer release playbacks started during the accelerated round changes.
 		await create_timer(0.35).timeout
 	for failure in failures:
 		printerr(failure)
 	print("%s smoke tests: %d failures" % [ProjectSettings.get_setting("application/config/name"), failures.size()])
 	quit(int(not failures.is_empty()))
+
+func test_menu_sparring() -> void:
+	var game = load("res://main.tscn").instantiate()
+	root.add_child(game)
+	game.set_physics_process(false)
+	game.overlay_buttons[game.TitleItem.PLAY].pressed.emit()
+	var demo = game.menu_sparring
+	demo.match_state.random.seed = 187
+	var attacks := [0, 0, 0]
+	var hits := 0
+	var rounds := 0
+	var inside_stage := true
+	for tick in 7200:
+		game._physics_process(1.0 / 60.0)
+		if demo.break_left == demo.BREAK_FRAMES:
+			rounds += 1
+		if not demo.match_state.finished:
+			hits += demo.match_state.hits
+		for slot in 3:
+			var fighter = demo.match_state.fighters[slot]
+			if fighter.attack_live:
+				attacks[slot] += 1
+			inside_stage = inside_stage and fighter.x >= 365.0 and fighter.x <= 585.0
+	check(attacks.all(func(count): return count > 0) and hits > 0 and rounds >= 2,
+		"All three menu fighters attack, score hits and repeat exhibition rounds")
+	check(inside_stage, "Exhibition fighters stay inside the right-hand stage")
+	check(game.phase == "menu" and game.tournament.fighters.is_empty() and not game.campaign.active,
+		"Exhibition leaves the actual tournament and menu state untouched")
+	game.menu_buttons[game.MenuItem.BACK].pressed.emit()
+	var elapsed: int = demo.match_state.elapsed_frames
+	game._physics_process(1.0 / 60.0)
+	check(game.phase == "title" and demo.match_state.elapsed_frames == elapsed,
+		"Back remains usable and stops the exhibition simulation")
+	game.overlay_buttons[game.TitleItem.PLAY].pressed.emit()
+	check(demo.opening_left == demo.OPENING_FRAMES, "Returning to Play starts a fresh exhibition")
+	game.queue_free()
+	await process_frame
 
 func test_fight() -> void:
 	var tournament = load("res://scripts/tournament.gd").new()
@@ -57,11 +95,11 @@ func test_fight() -> void:
 	var action := Vector3i(-1, -1, 1)
 	for i in 18:
 		tournament.tick([action, Vector3i.ZERO, Vector3i.ZERO])
-	check(a.points == 3 and a.total == 2000, "Double kick must hit both sides and score 3 combat points")
+	check(a.points == 2 and a.total == 2000, "A double kick earns one combat point for each of its two targets")
 	check(b.down > 0 and c.down > 0, "Both targets are knocked down")
 	for i in 70:
 		tournament.tick([action, Vector3i.ZERO, Vector3i.ZERO])
-	check(a.points == 3, "Holding the pose must not hit again after the targets recover")
+	check(a.points == 2, "Holding the pose must not hit again after the targets recover")
 	var chain = fighter.new()
 	chain.step(Vector3i(1, -1, 0), false)
 	for i in 15:
@@ -91,48 +129,6 @@ func test_fight() -> void:
 	tournament.frames_left = 600
 	tournament.tick([Vector3i.ZERO, Vector3i.ZERO])
 	check(tournament.finished and tournament.time_bonus == 1000, "Six combat points end the fight with a time bonus")
-
-func test_bonus() -> void:
-	var bonus = load("res://scripts/bonus_round.gd").new()
-	for direction in [-1, 1]:
-		bonus.start("balls", 0)
-		bonus.ball = {"x": 320.0 + 20.0 * direction, "y": 273.0, "vx": -4.0 * direction, "vy": 0.0}
-		bonus.spawn_wait = 100
-		bonus.tick(Vector3i(direction, 0, 0))
-		check(bonus.score == 100, "Facing the incoming side deflects the ball")
-	bonus.start("balls", 0)
-	bonus.ball = {"x": 300.0, "y": 273.0, "vx": 4.0, "vy": 0.0}
-	for i in 6:
-		bonus.tick(Vector3i(1, 0, 0))
-	check(bonus.finished and bonus.score == 0, "Shield on wrong side misses the ball")
-	bonus.start("bombs", 0)
-	bonus.spawn_wait = 200
-	bonus.bombs = [{"x": 342.0, "vx": 0.0, "fuse": 60, "blast": 0}]
-	for i in 90:
-		bonus.tick(Vector3i(1, 0, 1))
-	check(bonus.score == 100 and bonus.bombs.is_empty(), "A kick sends the bomb off the arena and scores")
-	bonus.start("bombs", 0)
-	bonus.bombs = [{"x": 320.0, "vx": 0.0, "fuse": 1, "blast": 0}]
-	bonus.tick(Vector3i.ZERO)
-	check(bonus.finished and bonus.score == 0, "A close explosion ends the bonus")
-	bonus.start("balls", 0)
-	bonus.random.seed = 82
-	for i in 3000:
-		if bonus.finished:
-			break
-		var defense := Vector3i.ZERO
-		if not bonus.ball.is_empty():
-			defense.x = bonus.ball.side
-			defense.y = int((bonus.ball.target_y - 273.0) / 16.0)
-		bonus.tick(defense)
-	check(bonus.survived and bonus.score == 6800, "All generated ball paths can be deflected for the clear bonus")
-	bonus.start("bombs", 0)
-	bonus.resolved = 11
-	bonus.spawn_wait = 40
-	bonus.bombs = [{"x": 370.0, "vx": 0.0, "fuse": 1, "blast": 0}]
-	for i in 20:
-		bonus.tick(Vector3i.ZERO)
-	check(bonus.survived and bonus.score == 5000, "A distant final explosion is survivable")
 
 func test_fight_pacing() -> void:
 	var tournament = load("res://scripts/tournament.gd").new()
@@ -267,29 +263,8 @@ func test_duel_reset() -> void:
 			largest_step = maxf(largest_step, maxf(absf(attacker.x - last.x), absf(defender.x - last.y)))
 		check(defender.x - attacker.x >= 107.0 and attacker.x >= 28.0 and defender.x <= 612.0,
 			"Duel reset leaves space between both fighters even at the arena edge")
-		check(largest_step <= 3.0 and defender.down == 0 and attacker.points == 2 and defender.points == 0
+		check(largest_step <= 3.0 and defender.down == 0 and attacker.points == 1 and defender.points == 0
 			and match_state.frames_left == timer, "Duel reset moves smoothly and prevents follow-up hits")
-
-func test_training_sequence() -> void:
-	var training = load("res://scripts/training.gd").new()
-	training.start(true)
-	var commands := [
-		Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, -1, 0), Vector3i(1, -1, 0),
-		Vector3i(1, 1, 0), Vector3i(0, 1, 0), Vector3i(1, 0, 1), Vector3i(1, -1, 1),
-		Vector3i(1, 1, 1), Vector3i(0, -1, 1), Vector3i(-1, 0, 1), Vector3i(-1, -1, 1),
-		Vector3i(-1, -1, 0), Vector3i(-1, 1, 0), Vector3i(0, 1, 1), Vector3i(-1, 1, 1),
-	]
-	for i in commands.size():
-		for frame in 100:
-			if training.lesson_index != i:
-				break
-			training.tick(commands[i])
-		check(training.lesson_index == i + 1, "Training maneuver %d is achievable using its displayed input" % (i + 1))
-	check(training.finished and training.hits == 12, "Guided training completes after all 16 maneuvers")
-	training.start(false)
-	for frame in 30:
-		training.tick(Vector3i(1, -1, 0))
-	check(training.hits == 1 and not training.finished, "Free training counts bag hits without ending the session")
 
 func test_triad_pacing() -> void:
 	var match_state = load("res://scripts/tournament.gd").new()
@@ -370,15 +345,11 @@ func test_triad_pacing() -> void:
 	match_state.fighters[1].x = 325.0
 	for frame in 25:
 		match_state.tick([punch, Vector3i.ZERO])
-	check(match_state.finished and match_state.winners == [0] and match_state.fighters[0].points == 2,
+	check(match_state.finished and match_state.winners == [0] and match_state.fighters[0].points == 1,
 		"The first hit wins a deciding round before the usual six points")
 
 func test_ball_practice() -> void:
 	var practice = load("res://scripts/bonus_round.gd").new()
-	practice.start("balls", 0)
-	if not practice.has_method("start_ball_practice"):
-		check(false, "Guided ball practice can be started")
-		return
 	practice.start_ball_practice()
 	check(not practice.ball.is_empty() and practice.ball.x in [24.0, 616.0], "First ball is fully inside the arena before flight")
 	var defense := Vector3i(practice.ball.side, roundi((practice.ball.target_y - 273.0) / 16.0), 0)
@@ -431,16 +402,9 @@ func test_input() -> void:
 	axis.axis_value = 0.28
 	controls.receive(axis)
 	check(controls.combat_command(3) == Vector3i(1, -1, 4), "An uneven stick diagonal is recognized as movement input")
-	var diagnostics: Dictionary = controls.pad_diagnostics(3)
-	check(diagnostics.stick.is_equal_approx(Vector2(0.28, -0.63))
-		and diagnostics.recognized == Vector3i(1, -1, 0) and diagnostics.dpad.is_empty(),
-		"Diagnostics show the raw stick values and the actual recognized diagonal")
 	dpad.device = 3
 	controls.receive(dpad)
-	controls.combat_command(3)
-	diagnostics = controls.pad_diagnostics(3)
-	check(diagnostics.dpad == "←" and diagnostics.stick_direction == Vector2i(1, -1)
-		and diagnostics.recognized == Vector3i(-1, 0, 0), "Diagnostics distinguish D-pad override from stick direction")
+	check(controls.combat_command(3) == Vector3i(-1, 0, 4), "D-pad movement overrides the stick on that device")
 	check(controls.pad_command(2) == Vector3i(-1, 0, 0), "Gamepad inputs stay separate")
 	controls.forget(7)
 	check(controls.pad_command(7) == Vector3i.ZERO, "Disconnected pad cannot leave a stuck direction")
@@ -504,20 +468,15 @@ func test_practice_lanes() -> void:
 func test_ball_shuffle() -> void:
 	var bonus = load("res://scripts/bonus_round.gd").new()
 	bonus.random.seed = 26
-	bonus.start_ball_practice()
-	var first: Array = bonus.ball_order.duplicate()
-	bonus.start("balls", 0, true)
-	var second: Array = bonus.ball_order.duplicate()
-	check(first != second, "A new round shuffles the ball paths")
-	for i in 2:
-		bonus.shuffle_ball_group()
-	for group in 3:
+	var previous: Array = []
+	for round_index in 3:
+		bonus.start_ball_practice()
 		var seen := {}
-		for i in 6:
-			var path: Vector2i = bonus.ball_order[group * 6 + i]
+		for path in bonus.ball_order:
 			seen[path] = true
-		check(seen.size() == 6, "Each shuffled group contains all six ball paths")
-	print("Shuffled ball orders: ", first, " / ", second)
+		check(bonus.ball_order.size() == 6 and seen.size() == 6, "Each round offers all six distinct ball paths")
+		check(previous != bonus.ball_order, "The seeded rounds have different orders")
+		previous = bonus.ball_order.duplicate()
 
 func test_survival() -> void:
 	var state = load("res://scripts/survival.gd").new()
@@ -623,17 +582,30 @@ func test_title_screen() -> void:
 		game.queue_free()
 		await process_frame
 		return
-	check(get_focus_owner_text() == "Play" and game.overlay_buttons.size() == 3,
-		"The title offers Play, Settings and Credits, with Play focused")
+	var title_labels: Array[String] = []
+	for button in game.overlay_buttons:
+		title_labels.append(button.text)
+	check(get_focus_owner_text() == "Play" and title_labels == ["Play", "Language", "Settings", "Credits", "Quit"],
+		"The title opens with Play focused and Language directly underneath")
 	var pad := InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_DPAD_DOWN
 	pad.pressed = true
 	game._input(pad)
+	game._input(pad)
 	pad.button_index = JOY_BUTTON_A
 	game._input(pad)
 	check(game.phase == "settings", "Gamepad opens Settings from the title")
+	check(get_focus_owner_text() == "Audio/SFX" and game.overlay_buttons.size() == 4
+		and game.volume_slider == null, "Settings begins with Audio/SFX and has four entries")
+	game._input(pad)
+	check(game.phase == "audio_settings" and get_focus_owner_text() == "Sound - On",
+		"Gamepad opens Audio/SFX with Sound focused")
+	if game.phase != "audio_settings":
+		game.queue_free()
+		await process_frame
+		return
 	var sliders: Array[Node] = game.interface.find_children("*", "HSlider", true, false)
-	check(sliders.size() == 1, "Settings exposes a music volume slider")
+	check(sliders.size() == 1, "Audio/SFX exposes a music volume slider")
 	if sliders.size() == 1:
 		var slider := sliders[0] as HSlider
 		check(slider.value == 50 and slider.accessibility_name == "Music",
@@ -656,27 +628,38 @@ func test_title_screen() -> void:
 			and is_equal_approx(AudioServer.get_bus_volume_linear(0), 1.0),
 			"Zero music volume leaves sound effects and voices at their normal level")
 		slider.value = 65
-	var announcements: Button = game.overlay_buttons[game.SettingsItem.ANNOUNCEMENTS]
-	check(game.announcement_level == game.AnnouncementLevel.ALL and announcements.text == "Fight announcements: All",
+	var announcements: Button = game.overlay_buttons[game.AudioItem.ANNOUNCEMENTS]
+	check(game.announcement_level == game.AnnouncementLevel.ALL and announcements.text == "Fight announcements - All",
 		"Announcements default to All on a fresh profile")
 	pad.button_index = JOY_BUTTON_DPAD_DOWN
 	game._input(pad)
 	check(announcements.has_focus(), "The D-pad reaches announcements from the music slider")
 	pad.button_index = JOY_BUTTON_A
 	game._input(pad)
-	check(announcements.text == "Fight announcements: Off", "Activating All cycles announcements to Off")
+	check(announcements.text == "Fight announcements - Off", "Activating All cycles announcements to Off")
 	var right := InputEventKey.new()
 	right.keycode = KEY_RIGHT
 	right.pressed = true
 	game._input(right)
-	check(announcements.text == "Fight announcements: Referee", "The right arrow selects referee calls")
+	check(announcements.text == "Fight announcements - Referee", "The right arrow selects referee calls")
 	pad.button_index = JOY_BUTTON_DPAD_RIGHT
 	game._input(pad)
-	check(announcements.text == "Fight announcements: Highlights", "D-pad right selects highlights")
+	check(announcements.text == "Fight announcements - Highlights", "D-pad right selects highlights")
 	pad.button_index = JOY_BUTTON_DPAD_LEFT
 	game._input(pad)
 	check(game.announcement_level == game.AnnouncementLevel.REFEREE and announcements.has_focus(),
 		"D-pad left returns to referee calls and keeps focus")
+	pad.button_index = JOY_BUTTON_DPAD_UP
+	game._input(pad)
+	game._input(pad)
+	pad.button_index = JOY_BUTTON_A
+	game._input(pad)
+	check(AudioServer.is_bus_mute(0) and get_focus_owner_text() == "Sound - Off",
+		"Toggling Sound mutes the Master bus and keeps focus in Audio/SFX")
+	pad.button_index = JOY_BUTTON_B
+	game._input(pad)
+	check(game.phase == "settings" and get_focus_owner_text() == "Audio/SFX",
+		"Gamepad Back returns to Settings with Audio/SFX focused")
 	var controls_button: Button
 	for button in game.overlay_buttons:
 		if button.text == "Controls":
@@ -690,30 +673,42 @@ func test_title_screen() -> void:
 		game._input(pad)
 		check(game.phase == "settings" and get_focus_owner_text() == "Controls",
 			"Closing Controls returns to Settings with the same item focused")
-	game.overlay_buttons[game.SettingsItem.SOUND].pressed.emit()
-	check(AudioServer.is_bus_mute(0), "Sound settings mute the game's Master audio bus")
+	check(game.overlay_buttons[game.SettingsItem.DISPLAY].text.begins_with("Display - "),
+		"The display setting uses the same separator as the audio settings")
 	game.overlay_buttons[game.SettingsItem.DISPLAY].pressed.emit()
 	var settings := ConfigFile.new()
 	check(settings.load(profile) == OK and settings.get_value("audio", "muted", false),
 		"Sound settings persist after changing the display mode")
 	var saved_display: Variant = settings.get_value("display", "fullscreen", "")
 	check(saved_display is bool, "The display mode is saved")
-	game.overlay_buttons[game.SettingsItem.LANGUAGE].pressed.emit()
+	game.back_or_pause()
+	if title_labels != ["Play", "Language", "Settings", "Credits", "Quit"]:
+		game.queue_free()
+		await process_frame
+		return
+	game.overlay_buttons[game.TitleItem.LANGUAGE].pressed.emit()
 	for button in game.overlay_buttons:
 		if button.text == "Deutsch":
 			button.pressed.emit()
 			break
-	check(game.phase == "settings" and game.overlay_buttons[game.SettingsItem.LANGUAGE].has_focus()
-		and TranslationServer.get_locale() == "de",
-		"Changing language returns to Settings in the selected language")
+	check(game.phase == "title" and get_focus_owner_text() == "Sprache" and TranslationServer.get_locale() == "de",
+		"Selecting German returns to the localized title with Language focused")
+	game.overlay_buttons[game.TitleItem.SETTINGS].pressed.emit()
+	game.overlay_buttons[game.SettingsItem.AUDIO].pressed.emit()
+	check(game.phase == "audio_settings" and get_focus_owner_text() == "Sound - Aus",
+		"The German Audio/SFX menu shows the localized Sound setting")
 	check(game.volume_slider.accessibility_name == "Musik", "The music slider has a German label")
-	check(game.overlay_buttons[game.SettingsItem.ANNOUNCEMENTS].text == "Kampfansagen: Schiedsrichter",
+	check(game.overlay_buttons[game.AudioItem.ANNOUNCEMENTS].text == "Kampfansagen - Schiedsrichter",
 		"The announcement level is translated after switching languages")
+	check(game.overlay_buttons.back().text == "Zurück", "The German Audio/SFX menu offers a localized Back button")
+	game.overlay_buttons.back().pressed.emit()
+	check(game.phase == "settings" and get_focus_owner_text() == "Audio/SFX",
+		"The Back button returns to Settings with Audio/SFX focused")
 	pad.button_index = JOY_BUTTON_B
 	game._input(pad)
 	check(game.phase == "title" and get_focus_owner_text() == "Einstellungen",
 		"Back returns to the localized title with Settings focused")
-	game.overlay_buttons[2].pressed.emit()
+	game.overlay_buttons[game.TitleItem.CREDITS].pressed.emit()
 	check(game.phase == "credits" and get_focus_owner_text() == "Zurück", "Credits are reachable from the title")
 	game.overlay_buttons[0].pressed.emit()
 	game.overlay_buttons[0].pressed.emit()
@@ -721,10 +716,10 @@ func test_title_screen() -> void:
 	var labels: Array[String] = []
 	for button in game.menu_buttons:
 		labels.append(button.text)
-	check(labels == ["Kämpferwahl", "Turnier  /  1 gegen 1 gegen 1", "Training", "Testen", "Beenden"],
-		"The mode menu starts with fighter selection and keeps only game modes and Quit")
-	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT,
-		"Play restores the pixel-art viewport for the game menu")
+	check(labels == ["Turnier", "Training", "Spielerprofile", "Zurück"],
+		"The German mode menu offers Tournament, Training, Profiles and Back")
+	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS,
+		"The mode menu renders its logo and controls at display resolution")
 	game.queue_free()
 	await process_frame
 	AudioServer.set_bus_mute(0, false)
@@ -747,61 +742,82 @@ func test_title_screen() -> void:
 
 
 func test_language() -> void:
-	var game = load("res://main.tscn").instantiate()
+	var scene := load("res://main.tscn") as PackedScene
+	var game = scene.instantiate()
 	var path := OS.get_temp_dir().path_join("kumite-language-test-%d.cfg" % OS.get_process_id())
 	game.language_settings_path = path
+	game.title_settings_path = path + ".settings"
 	root.add_child(game)
-	check(TranslationServer.get_locale() == "en", "A fresh profile starts in English")
-	game.overlay_buttons[game.TitleItem.SETTINGS].pressed.emit()
-	game.overlay_buttons[game.SettingsItem.LANGUAGE].pressed.emit()
-	check(get_focus_owner_text() == "English", "The language menu focuses the active language")
-	var pad := InputEventJoypadButton.new()
-	pad.button_index = JOY_BUTTON_DPAD_DOWN
-	pad.pressed = true
-	for step in game.overlay_buttons.size():
-		if get_focus_owner_text() == "Deutsch":
+	check(game.phase == "title" and TranslationServer.get_locale() == "en",
+		"A fresh profile opens the English title without a language prompt")
+	var language: Button
+	for button in game.overlay_buttons:
+		if button.text == "Language":
+			language = button
 			break
-		game._input(pad)
+	check(language != null, "Language is available directly from the title")
+	if language == null:
+		game.queue_free()
+		await process_frame
+		return
+	language.pressed.emit()
+	check(game.phase == "language_menu" and get_focus_owner_text() == "English",
+		"The language menu focuses the active language")
+	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS,
+		"The language menu renders its panorama at display resolution")
+	for button in game.overlay_buttons:
+		check(button.theme == language.theme, "The language choices and Back use the title's brush style")
+	game.back_or_pause()
+	check(game.phase == "title" and get_focus_owner_text() == "Language" and not FileAccess.file_exists(path),
+		"Back returns to Language on the title without writing a preference")
+	game.overlay_buttons[game.TitleItem.LANGUAGE].pressed.emit()
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_DPAD_UP
+	pad.pressed = true
+	game._input(pad)
 	check(get_focus_owner_text() == "Deutsch", "The language menu offers German by its own name")
-	if get_focus_owner_text() == "Deutsch":
-		pad.button_index = JOY_BUTTON_A
-		game._input(pad)
-		check(game.phase == "settings" and TranslationServer.get_locale() == "de",
-			"Selecting German with a gamepad immediately translates the settings")
-		game.overlay_buttons[game.SettingsItem.BACK].pressed.emit()
-		game.overlay_buttons[game.TitleItem.PLAY].pressed.emit()
-		check(game.menu_buttons[game.MenuItem.TOURNAMENT].text == "Turnier  /  1 gegen 1 gegen 1",
-			"Play opens the mode menu in the selected German language")
+	pad.button_index = JOY_BUTTON_A
+	game._input(pad)
+	check(game.phase == "title" and get_focus_owner_text() == "Sprache" and TranslationServer.get_locale() == "de",
+		"The controller applies German and returns to Language on the German title")
 	game.queue_free()
 	await process_frame
-	game = load("res://main.tscn").instantiate()
+	var preference := ConfigFile.new()
+	check(preference.load(path) == OK and preference.get_value("language", "locale", "") == "de",
+		"The Windows language menu saves the selected language")
+	preference.set_value("language", "skip_startup", false)
+	preference.save(path)
+	game = scene.instantiate()
 	game.language_settings_path = path
+	game.title_settings_path = path + ".settings"
 	root.add_child(game)
-	check(TranslationServer.get_locale() == "de", "A saved German choice overrides the English default on restart")
-	game.overlay_buttons[game.TitleItem.SETTINGS].pressed.emit()
-	game.overlay_buttons[game.SettingsItem.LANGUAGE].pressed.emit()
-	var english: Button = null
+	check(game.phase == "title" and TranslationServer.get_locale() == "de" and get_focus_owner_text() == "Spielen",
+		"Launching with a saved German preference opens the German title directly")
+	game.overlay_buttons[game.TitleItem.LANGUAGE].pressed.emit()
+	check(get_focus_owner_text() == "Deutsch", "The German choice is focused when reopening Language")
+	var english: Button
 	for button in game.overlay_buttons:
 		if button.text == "English":
 			english = button
-	check(english != null, "The language menu offers English by its own name")
-	if english != null:
+			break
+	check(english != null, "The menu offers English by its own name")
+	if english:
 		english.pressed.emit()
-		check(game.phase == "settings" and TranslationServer.get_locale() == "en",
-			"The player can switch back to English")
-		game.overlay_buttons[game.SettingsItem.BACK].pressed.emit()
+		check(game.phase == "title" and TranslationServer.get_locale() == "en" and get_focus_owner_text() == "Language",
+			"Selecting English returns to Language on the English title")
 		game.overlay_buttons[game.TitleItem.PLAY].pressed.emit()
-		check(get_focus_owner_text() == "Select Fighter"
-			and game.menu_buttons[game.MenuItem.TOURNAMENT].text == "Tournament  /  1 vs 1 vs 1",
-			"Select Fighter is the first focused entry in the English mode menu")
+		check(get_focus_owner_text() == "Tournament",
+			"Tournament is the first focused entry in the English mode menu")
 		game.show_training_menu()
-		check(game.overlay_buttons[0].text.begins_with("1  Barrels"), "English applies to training disciplines")
-		game.show_fighter_selection(false)
+		check(game.overlay_buttons[0].text == "Barrels" and game.overlay_buttons[5].text == "Deflect Balls" and game.overlay_buttons[6].text == "Gong Course", "English applies to training disciplines")
+		game.show_menu()
+		game.menu_buttons[game.MenuItem.TOURNAMENT].pressed.emit()
+		game.overlay_buttons[1].pressed.emit()
 		game.change_style(0, 1)
 		check(game.player_styles[0] == "Marokko" and "Morocco / Kickboxing" in game.style_buttons[0].text,
 			"Fighter selection translates the display without changing the style ID")
 		check("South\u00a0Korea" in game.campaign.route_text(), "The English tournament route translates country names")
-		game.start_bonus("balls", 0)
+		game.start_ball_training()
 		game.bonus.ball.x = 320.0
 		game.bonus.launch_wait = 0
 		game.bonus.tick(Vector3i.ZERO)
@@ -809,11 +825,104 @@ func test_language() -> void:
 			"A missed ball gives English feedback after a language switch")
 	game.queue_free()
 	await process_frame
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	DirAccess.remove_absolute(path)
 
 func get_focus_owner_text() -> String:
 	var focused := root.gui_get_focus_owner() as Button
 	return focused.text if focused else ""
+
+func keyboard_event(code: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.keycode = code
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func tap_key(code: Key) -> void:
+	keyboard_event(code, true)
+	keyboard_event(code, false)
+
+func test_keyboard_bindings() -> void:
+	var path := OS.get_temp_dir().path_join("kumite-rebind-%d.cfg" % OS.get_process_id())
+	var existing := ConfigFile.new()
+	existing.set_value("audio", "volume", 35)
+	existing.save(path)
+	var scene := load("res://main.tscn") as PackedScene
+	var game = scene.instantiate()
+	game.title_settings_path = path
+	root.add_child(game)
+	game.set_physics_process(false)
+	game.show_menu()
+	tap_key(KEY_H)
+	tap_key(KEY_ENTER)
+	check(game.editing_keys, "Key bindings opens its editor using only the keyboard")
+	var keys = game.controls.keys
+	var actions: Array = keys.DEFAULTS.keys()
+	game.overlay_buttons[actions.find("up")].pressed.emit()
+	tap_key(KEY_Y)
+	check(game.binding_action == "up" and keys.bindings == keys.DEFAULTS, "Y stays reserved while editing")
+	tap_key(KEY_F11)
+	tap_key(KEY_ESCAPE)
+	check(game.editing_keys and game.binding_action == "" and keys.bindings == keys.DEFAULTS, "Esc cancels key capture")
+	var custom := {"up": KEY_LEFT, "right": KEY_L, "modifier": KEY_SPACE, "turn": KEY_Q, "help": KEY_K}
+	for action in custom:
+		game.overlay_buttons[actions.find(action)].pressed.emit()
+		var code: Key = custom[action]
+		tap_key(code)
+		check(keys.bindings[action] == code and game.editing_keys and game.binding_action == "", "Capture " + action)
+	game.overlay_buttons[actions.find("left")].pressed.emit()
+	tap_key(KEY_S)
+	check(keys.bindings.left == KEY_S and keys.bindings.down == KEY_A, "Assigning a used key swaps both actions")
+	tap_key(KEY_ESCAPE)
+	check(not game.editing_keys and game.help_keyboard and game.phase == "help", "Back returns to the updated move table")
+	check(keys.chord(Vector2i(1, -1), true) == "%s + %s + %s" % [keys.label("up"), keys.label("right"), keys.label("modifier")], "Input hints use the remapped chord")
+	tap_key(KEY_ESCAPE)
+	tap_key(KEY_H)
+	check(game.phase == "menu", "Old help key is inactive")
+	tap_key(KEY_K)
+	check(game.phase == "help", "Rebound help shortcut opens the reference")
+	game.queue_free()
+	await process_frame
+	game = scene.instantiate()
+	game.title_settings_path = path
+	root.add_child(game)
+	game.set_physics_process(false)
+	keys = game.controls.keys
+	check(keys.bindings.right == KEY_L and keys.bindings.turn == KEY_Q and keys.bindings.left == KEY_S
+		and keys.bindings.down == KEY_A and game.music_volume == 35, "Restart preserves bindings and existing audio settings")
+	game.start_training_duel()
+	game.banner = 0
+	keyboard_event(KEY_L, true)
+	keyboard_event(KEY_SPACE, true)
+	check(game.fighter_input(0) == Vector3i(1, 0, 1), "New movement and modifier reach the fighter")
+	keyboard_event(KEY_L, false)
+	keyboard_event(KEY_SPACE, false)
+	tap_key(KEY_Q)
+	check(game.fighter_input(0) == game.Fighter.TURN_COMMAND, "The rebound turn is buffered once")
+	game.start_ball_training()
+	keyboard_event(KEY_LEFT, true)
+	check(game.controls.ball_practice_command(-1) == Vector3i(0, -1, 0), "A reassigned arrow overrides its old shield direction")
+	keyboard_event(KEY_LEFT, false)
+	game.start_courtyard()
+	keyboard_event(KEY_LEFT, true)
+	keyboard_event(KEY_L, true)
+	game._physics_process(1.0 / 60.0)
+	check(game.courtyard.action == "jump" and game.courtyard.jump_dx > 0, "Rebound directions start a forward courtyard jump")
+	keyboard_event(KEY_LEFT, false)
+	keyboard_event(KEY_L, false)
+	tap_key(KEY_K)
+	tap_key(KEY_ENTER)
+	game.overlay_buttons[actions.size()].pressed.emit()
+	check(keys.bindings == keys.DEFAULTS, "Restore defaults updates every action")
+	existing.load(path)
+	check(existing.get_value("keyboard", "bindings", {}) == keys.DEFAULTS, "Restore defaults also persists")
+	tap_key(KEY_ESCAPE)
+	tap_key(KEY_ESCAPE)
+	check(game.phase == "courtyard", "Leaving the editor opened during practice resumes the same exercise")
+	game.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(path)
 
 func test_game() -> void:
 	var game = load("res://main.tscn").instantiate()
@@ -823,17 +932,24 @@ func test_game() -> void:
 	TranslationServer.set_locale("de")
 	game.show_menu()
 	game.set_physics_process(false)
-	check(game.menu_buttons.size() == 5, "The mode menu offers the four game modes and Quit")
-	if game.menu_buttons.size() != 5:
+	check(game.menu_buttons.size() == 4, "The mode menu offers Tournament, Training, Profiles and Back")
+	if game.menu_buttons.size() != 4:
 		game.queue_free()
 		await process_frame
 		return
-	var buttons := [game.MenuItem.FIGHTERS, game.MenuItem.TOURNAMENT, game.MenuItem.TRAINING, game.MenuItem.TESTS]
-	var phases := ["fighter_menu", "tournament_menu", "training_menu", "test_menu"]
+	var buttons := [game.MenuItem.TOURNAMENT, game.MenuItem.TRAINING]
+	var phases := ["tournament_menu", "training_menu"]
 	for i in buttons.size():
 		game.show_menu()
 		game.menu_buttons[buttons[i]].pressed.emit()
-		check(game.phase == phases[i], "The four main modes are reachable")
+		check(game.phase == phases[i], "Mode menu opens " + phases[i])
+	game.show_menu(game.MenuItem.TRAINING)
+	tap_key(KEY_H)
+	check(game.phase == "help" and game.help_keyboard, "The help shortcut shows the keyboard reference")
+	game.overlay_buttons[1].pressed.emit()
+	check(game.phase == "help" and not game.help_keyboard, "The reference can switch to gamepad controls")
+	game.overlay_buttons[0].pressed.emit()
+	check(game.phase == "menu" and game.menu_buttons[game.MenuItem.TRAINING].has_focus(), "Closing Help restores the mode menu focus")
 	var devices: Array[int] = [7, 9, 12]
 	check(game.seat_devices(devices, Vector2i(1, 2)) == [-1, 7, 9], "One keyboard and two pads occupy distinct slots")
 	check(game.seat_devices(devices, Vector2i(0, 3)) == [7, 9, 12], "Three pads can play without a keyboard")
@@ -848,7 +964,7 @@ func test_game() -> void:
 	check(game.player_styles[0] == "Japan", "The selector wraps to Japan")
 	game.move_horizontal(-1)
 	check(game.player_styles[0] == "China", "Left wraps to the Chinese Wushu fighter")
-	game.overlay_buttons[1].pressed.emit()
+	game.overlay_buttons[2].pressed.emit()
 	check(game.phase == "fight" and game.campaign.active and game.pads == [-1, -2, -2], "Tournament starts as 1:1:1")
 	check(game.fight_style(0) == "China" and game.fight_style(1) == "Japan" and game.fight_style(2) == "Japan",
 		"Player choice and local opponents in Japan")
@@ -887,9 +1003,12 @@ func test_game() -> void:
 	check(game.campaign.deciding and game.tournament.sudden_death and game.tournament.fighters.size() == 3,
 		"Three tied fighters enter sudden death")
 	check(not game.announcer.playing, "Sudden death skips the country call")
-	close_campaign_round(game, 0)
+	score_deciding_hit(game, 0)
 	check(game.campaign.qualified and game.overlay_buttons[0].text == "Nach Marokko",
-		"A local winner in Japan can continue to Morocco")
+		"White qualifies directly after the three-way tiebreak, without watching the two CPUs fight")
+	if not game.campaign.qualified:
+		game.queue_free()
+		return
 	game.advance()
 	check(game.campaign.location == 1 and game.campaign.round == 1 and game.campaign.wins == [0, 0, 0],
 		"Morocco starts a fresh set of three rounds")
@@ -935,8 +1054,8 @@ func test_game() -> void:
 			check(game.campaign.finished and game.campaign.winner == 0 and not game.campaign.qualified
 				and game.overlay_buttons[0].text == "Hauptmenü", "%s concludes the current tournament" % stop[1])
 	game.advance()
-	check(game.phase == "menu" and root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT,
-		"Tournament final leads back to the main menu at the original display scale")
+	check(game.phase == "menu" and root.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS,
+		"Tournament final returns to the HD mode menu")
 	game.show_tournament_setup()
 	game.start_campaign()
 	for winner in [0, 0, 1, 1, 1, 2]:
@@ -956,7 +1075,7 @@ func test_game() -> void:
 	check(game.campaign.deciding and game.campaign.roster == [0, 1] and game.tournament.fighters.size() == 2,
 		"Only the two leaders contest a two-way tie")
 	game.show_training_menu()
-	check(game.overlay_buttons.size() == 6, "Training offers five separately selectable disciplines")
+	check(game.overlay_buttons.size() == 8, "Training offers seven disciplines and Back")
 	game.overlay_buttons[4].pressed.emit()
 	check(game.phase == "fight" and game.solo_duel and game.tournament.fighters.size() == 2, "Fifth discipline is a classic duel")
 	game.banner = 0
@@ -972,30 +1091,6 @@ func test_game() -> void:
 	key = key.duplicate()
 	key.pressed = false
 	Input.parse_input_event(key)
-	game.show_test_menu()
-	game.overlay_buttons[0].pressed.emit()
-	check(game.phase == "training" and not game.training.guided, "Sandsack and diagnostics remain accessible under Testen")
-	game.pads[0] = 7
-	var axis := InputEventJoypadMotion.new()
-	axis.device = 7
-	axis.axis = JOY_AXIS_LEFT_Y
-	axis.axis_value = -0.7
-	Input.parse_input_event(axis)
-	game._physics_process(1.0 / 60.0)
-	check(game.controls.pad_diagnostics(7).recognized == Vector3i(0, -1, 0)
-		and game.training_command == Vector3i(0, -1, 4), "Training receives up without an automatic jump")
-	axis = axis.duplicate()
-	axis.axis = JOY_AXIS_LEFT_X
-	axis.axis_value = 0.32
-	Input.parse_input_event(axis)
-	game._physics_process(1.0 / 60.0)
-	check(game.training_command == Vector3i(1, -1, 4), "Training shows the actual diagonal delivered to the fighter")
-	game.show_test_menu()
-	game.overlay_buttons[2].pressed.emit()
-	check(game.phase == "bonus" and game.bonus.ball_practice and not game.bonus.ball.is_empty(), "Ball practice survives in Testen")
-	game.show_test_menu()
-	game.overlay_buttons[4].pressed.emit()
-	check(game.phase == "bonus" and game.bonus.kind == "bombs", "Original bomb practice survives in Testen")
 	game.queue_free()
 	# The route test fast-forwards rounds, so several stopped calls can still await an audio mix.
 	await create_timer(0.5).timeout
@@ -1054,12 +1149,35 @@ func test_fight_announcements() -> void:
 	check(voice.stream.resource_path.ends_with("/draw.wav"), "Tied fighters receive Draw")
 
 	game.campaign.finished = true
-	game.campaign.winner = 0
 	game.campaign.qualified = true
 	game.campaign.location = 0
+	for slot in 3:
+		game.campaign.winner = slot
+		var color: String = ["white", "red", "blue"][slot]
+		var qualification := "/%s-qualified.wav" % color
+		game.tournament.winners.assign([game.campaign.roster.find(slot)])
+		game.show_result("round_end")
+		check(voice.stream.resource_path.ends_with(qualification) and voice.ending == "",
+			"A round winner who also qualifies hears just the qualification for " + color)
+	game.campaign.winner = 0
+	for slot in [1, 2]:
+		game.tournament.winners.assign([game.campaign.roster.find(slot)])
+		game.show_result("round_end")
+		var cue := "/red-wins.wav" if slot == 1 else "/blue-wins.wav"
+		check(voice.stream.resource_path.ends_with(cue) and voice.ending == "white-qualified",
+			"The round winner is announced before White's qualification: " + cue)
+		voice.stop()
+		voice.advance_result(0.5)
+		check(voice.playing and voice.stream.resource_path.ends_with("/white-qualified.wav") and voice.ending == "",
+			"The queued qualification plays exactly once")
+	game.tournament.winners.assign([0, 1])
 	game.show_result("round_end")
-	check(voice.stream.resource_path.ends_with("/white-wins.wav") and voice.ending == "",
-		"The displayed venue winner takes precedence, with no tournament ending on qualification")
+	check(voice.stream.resource_path.ends_with("/draw.wav") and voice.ending == "white-qualified",
+		"A drawn final round is announced before qualification")
+	game.phase = "courtyard"
+	game.show_result("round_end")
+	check(voice.stream.resource_path.ends_with("/white-qualified.wav") and voice.ending == "",
+		"A failed courtyard challenge qualifies the leader without repeating the previous round")
 	game.campaign.qualified = false
 	game.campaign.location = 7
 	game.show_result("round_end")
@@ -1096,56 +1214,132 @@ func close_campaign_round(game, winner: int) -> void:
 	game._physics_process(1.0 / 60.0)
 	check(game.phase == "round_end", "Campaign round resolves")
 
+func score_deciding_hit(game, local_slot: int) -> void:
+	game.banner = 0
+	var fighter = game.tournament.fighters[local_slot]
+	var opponent = game.tournament.fighters[(local_slot + 1) % game.tournament.fighters.size()]
+	fighter.x = 280
+	opponent.x = 312
+	fighter.face = 1
+	fighter.action = "sweep"
+	fighter.committed = true
+	fighter.age = fighter.impact_frame() - 1
+	game._physics_process(1.0 / 60.0)
+	check(game.phase == "round_end", "A clear hit decides the tiebreak")
 
-func test_computer_ball_practice() -> void:
+func test_second_chance() -> void:
 	var game = load("res://main.tscn").instantiate()
-	game.language_settings_path = OS.get_temp_dir().path_join("kumite-fresh-profile-%d.cfg" % OS.get_process_id())
+	var profile := OS.get_temp_dir().path_join("kumite-rematch-%d" % OS.get_process_id())
+	game.language_settings_path = profile + ".language"
+	game.title_settings_path = profile + ".settings"
 	root.add_child(game)
 	game.set_physics_process(false)
-	# This accelerated test exercises scoring, so leave audio playback to the graphical run.
+	for location in [0, 7]:
+		game.show_tournament_setup()
+		game.start_campaign()
+		game.campaign.location = location
+		game.start_campaign_round()
+		# Red wins all three; White earns the courtyard by eight points to seven.
+		for scores in [[4, 6, 2], [2, 6, 3], [2, 6, 2]]:
+			for i in 3:
+				game.tournament.fighters[i].points = scores[i]
+			game.banner = 0
+			game._physics_process(1.0 / 60.0)
+			if game.campaign.round < 3:
+				game.advance()
+		check(game.campaign.stage == "courtyard" and game.campaign.points == [8, 18, 7]
+			and game.announcer.ending.is_empty(), "A human runner-up has a chance before a terminal result")
+		game.advance()
+		check(game.phase == "courtyard" and game.pads == [game.LocalInput.KEYBOARD],
+			"Only the runner-up's device is active in the courtyard")
+		game.show_pause()
+		game.resume_play()
+		check(game.phase == "courtyard" and game.courtyard.mistakes == 0, "Resume the same courtyard attempt")
+		# Station mechanics are exercised in courtyard.gd. Here verify both tournament exits.
+		if location == 0:
+			game.courtyard.mistakes = 1
+			game.courtyard.fail("COURT_WATER")
+			for i in game.courtyard.IMPACT_FRAMES:
+				game._physics_process(1.0 / 60.0)
+			check(game.phase == "round_end" and game.campaign.winner == 1 and not game.campaign.qualified
+				and game.announcer.ending == "game-over", "A second courtyard error ends the solo tournament")
+		else:
+			game.courtyard.ring_age = game.courtyard.RING_FRAMES - 1
+			game._physics_process(1.0 / 60.0)
+			check(game.phase == "fight" and game.campaign.roster == [1, 0] and game.pads == [-2, -1]
+				and game.tournament.rematch and game.tournament.fighters[0].points == 0
+				and game.tournament.fighters[1].points == 0, "The gong starts a fresh duel with Red and White")
+			check(game.announcer.playing and game.announcer.stream.resource_path.ends_with("/rematch.wav"),
+				"The gong earns the Rematch call")
+			game.tournament.frames_left = 1
+			game.banner = 0
+			game._physics_process(1.0 / 60.0)
+			check(game.tournament.overtime and game.phase == "fight", "A tied rematch continues on the mat")
+			score_deciding_hit(game, 1)
+			check(game.won_tournament() and game.campaign.winner == 0 and game.announcer.ending == "tournament-won",
+				"The challenger can win the China title in overtime")
+	game.queue_free()
+	await process_frame
+
+
+func test_training_entries() -> void:
+	var game = load("res://main.tscn").instantiate()
+	var profile := OS.get_temp_dir().path_join("kumite-training-%d" % OS.get_process_id())
+	game.language_settings_path = profile + ".language"
+	game.title_settings_path = profile + ".settings"
+	root.add_child(game)
+	game.set_physics_process(false)
 	game.tick_sound.stream = null
-	game.show_test_menu()
-	var demo: Button = null
-	for button in game.overlay_buttons:
-		if button.text == "CPU / Deflect Balls":
-			demo = button
-			break
-	check(demo != null, "The main menu offers a computer shield demo")
-	if demo == null:
-		game.queue_free()
-		await process_frame
-		return
-	demo.pressed.emit()
-	var round = game.bonus
-	check(game.phase == "bonus" and round.guided_balls, "Computer uses the same ball practice")
-	var press := InputEventJoypadButton.new()
-	press.button_index = JOY_BUTTON_DPAD_LEFT
-	press.pressed = true
-	game._input(press)
-	check(round.face == 1, "Viewer input cannot take over the computer shield")
-	var reactions: Array[int] = []
-	var contact_tick := -1
-	var current_ball := 0
-	for tick in 1600:
+	game.show_menu()
+	game.menu_buttons[game.MenuItem.TRAINING].pressed.emit()
+	check(game.phase == "training_menu" and root.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS,
+		"Training uses the high-resolution menu renderer")
+	for i in 4:
+		game.overlay_buttons[i].pressed.emit()
+		check(game.phase == "survival" and game.survival.mode == i, "Training starts timed discipline %d" % i)
+		game.show_pause()
+		game.overlay_buttons[1].pressed.emit()
+		check(game.phase == "training_menu", "Leaving the discipline returns to Training")
+	game.overlay_buttons[5].pressed.emit()
+	check(game.phase == "bonus" and game.bonus.count == 1, "Training starts the six-ball shield exercise")
+	game.pads[0] = 7
+	for tick in 2200:
 		if game.phase != "bonus":
 			break
-		if not round.ball.is_empty() and round.count != current_ball:
-			current_ball = round.count
-			contact_tick = -1
-		if not round.ball.is_empty() and contact_tick == -1:
-			var distance := absf(float(round.ball.x) - 320.0)
-			if distance <= float(round.ball.bounce_distance):
-				contact_tick = tick
+		var ball: Dictionary = game.bonus.ball
+		if not ball.is_empty() and game.bonus.launch_wait == 1:
+			var height := roundi((float(ball.target_y) - game.bonus.SHIELD_CENTER) / game.bonus.SHIELD_STEP)
+			for axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+				var motion := InputEventJoypadMotion.new()
+				motion.device = 7
+				motion.axis = axis
+				motion.axis_value = (int(ball.side) if axis == JOY_AXIS_LEFT_X else height) * 0.9
+				game._input(motion)
 		game._physics_process(1.0 / 60.0)
-		if contact_tick >= 0 and current_ball > reactions.size() and not round.ball.is_empty() and round.computer_shield_command() != Vector3i.ZERO:
-			reactions.append(tick - contact_tick)
-	check(game.phase == "bonus_end" and round.score == 600, "Computer can finish the six-ball demo at the accepted speeds")
-	check(reactions.size() == 6, "Computer visibly reacts to all six balls")
-	for reaction in reactions:
-		check(reaction >= 22 and reaction <= 25, "Computer takes about 0.4 seconds to react after each bounce")
-	print("Computer ball practice: reaction ticks after bounce ", reactions, ", score ", round.score)
-	if game.phase == "bonus_end":
-		game.advance()
-		check(game.phase == "bonus" and game.practice_cpu and round.resolved == 0, "Replay restarts the computer demonstration")
+	check(game.phase == "bonus_end" and game.bonus.score == 600, "Player input deflects all six balls through the game")
+	game.advance()
+	check(game.phase == "bonus" and game.bonus.resolved == 0, "Replay starts a fresh ball exercise")
+	game.show_pause()
+	game.overlay_buttons[1].pressed.emit()
+	check(game.phase == "training_menu", "Leaving ball practice returns to Training")
+	game.overlay_buttons[6].pressed.emit()
+	check(game.phase == "courtyard" and not game.campaign.active and game.pads.size() == 1, "Free courtyard starts outside the tournament")
+	for success in [false, true]:
+		if success:
+			game.courtyard.ring_age = game.courtyard.RING_FRAMES - 1
+		else:
+			game.courtyard.mistakes = 1
+			game.courtyard.fail("COURT_WATER")
+		for i in game.courtyard.IMPACT_FRAMES:
+			game._physics_process(1.0 / 60.0)
+		check(game.phase == "courtyard_end" and game.courtyard.won == success, "Free courtyard result reflects success or failure")
+		if success:
+			game.overlay_buttons[1].pressed.emit()
+			check(game.phase == "training_menu", "The courtyard result returns to Training")
+		else:
+			game.advance()
+			check(game.phase == "courtyard" and game.courtyard.mistakes == 0, "Replay resets the free courtyard")
+	game.overlay_buttons[7].pressed.emit()
+	check(game.phase == "menu", "Back exits Training to the mode menu")
 	game.queue_free()
 	await process_frame

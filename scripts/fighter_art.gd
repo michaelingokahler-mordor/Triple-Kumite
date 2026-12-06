@@ -27,11 +27,11 @@ const ATTACK_POSES := {"turn_punch": "punch", "turn_kick": "high", "turn_sweep":
 const SHIELD_POSES := {"shield_high": "block", "shield_middle": "guard_alt", "shield_low": "shield_low"}
 const WALK_CYCLE := ["walk_contact", "walk_pass", "walk_other_contact", "walk_other_pass"]
 
-func draw_fighter(canvas: Node2D, at: Vector2, facing: int, palette: int, action: String, age: int, shadow_y: float = 310.0, country: String = "Japan") -> void:
+func draw_fighter(canvas: Node2D, at: Vector2, facing: int, palette: int, action: String, age: int, shadow_y: float = 310.0, country: String = "Japan", opacity: float = 1.0) -> void:
 	var frame: int = FRAMES[pose_for(action, age)]
 	var shadow_width := 51 if frame == FRAMES.prone else 37
 	var shadow_opacity := lerpf(0.48, 0.22, clampf((shadow_y - at.y) / 34.0, 0.0, 1.0))
-	var shadow := Color(0.05, 0.07, 0.13, shadow_opacity)
+	var shadow := Color(0.05, 0.07, 0.13, shadow_opacity * opacity)
 	canvas.draw_rect(Rect2(roundf(at.x - shadow_width * 0.5), shadow_y + 1, shadow_width, 3), shadow)
 	canvas.draw_rect(Rect2(roundf(at.x - shadow_width * 0.5) + 4, shadow_y - 1, shadow_width - 8, 7), shadow)
 	var region := Rect2((frame % 6) * FRAME_SIZE.x, (palette * 4 + frame / 6) * FRAME_SIZE.y, FRAME_SIZE.x, FRAME_SIZE.y)
@@ -43,7 +43,7 @@ func draw_fighter(canvas: Node2D, at: Vector2, facing: int, palette: int, action
 		sprite_rect.position.y += 38
 	else:
 		canvas.draw_set_transform(at, 0.0, Vector2(facing, 1))
-	canvas.draw_texture_rect_region(STYLES[country].atlas, sprite_rect, region)
+	canvas.draw_texture_rect_region(STYLES[country].atlas, sprite_rect, region, Color(1, 1, 1, opacity))
 	canvas.draw_set_transform(Vector2.ZERO)
 
 func pose_for(action: String, age: int) -> String:
